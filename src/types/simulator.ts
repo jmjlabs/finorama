@@ -14,7 +14,7 @@ export type ProtocolFamily =
   | 'auth'            // Slate/Rose (#FB7185) - Regulatory / AML
   | 'reda';           // Cyan (#06B6D4) - Reference Directories
 
-export type WireSyntax = 'XML' | 'ISO8583' | 'JSON';
+export type WireSyntax = 'XML' | 'ISO8583' | 'JSON' | 'FIXED_TEXT' | 'SWIFT_MT';
 export type FieldCardinality = '1..1' | '1..n' | '0..1' | '0..n' | 'CONDITIONAL';
 export type LineageStatus = 'BORN' | 'CARRIED' | 'TRANSFORMED' | 'STRIPPED';
 
@@ -38,6 +38,8 @@ export interface SchemaFieldDef {
   allowedCodes?: AllowedCodeInfo[];
   iso8583De?: number;             // 1..128 for ISO 8583 fields
   iso8583Format?: string;         // e.g. 'n 12', 'LLVAR ans ..37', 'b 64'
+  posRange?: [number, number];    // 1-indexed [start, end] inclusive for FIXED_TEXT formats
+  recordType?: string;            // e.g. '1', '5', '6', '8', '9' for NACHA ACH records
 }
 
 export interface MessageSchemaDef {

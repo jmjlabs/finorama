@@ -35,7 +35,7 @@ Follow these 6 steps whenever asked to build pending `[ ]` scenarios from `SCENE
 4. **Register in Barrel (`src/scenarios/index.ts`):**
    - Import the new `ScenarioDefinition` and insert it into `SCENARIO_LIST` in ascending `number` order.
 5. **Verify Compilation & Catalog Integrity:**
-   - Run `npm run build` (and `npm run verify` if `src/engine/validateCatalog.ts` is installed). Fix all TypeScript or missing `formatId` / `actorId` issues.
+   - Run `bun run build` and `bun test` (via `src/engine/validateCatalog.test.ts`). Fix all TypeScript or missing `formatId` / `actorId` issues.
 6. **Update Progress in `SCENE_CATALOG.md`:**
    - Flip the completed scenario checkbox from `- [ ]` to `- [x]` in `SCENE_CATALOG.md`.
 
@@ -48,3 +48,17 @@ Follow these 6 steps whenever asked to build pending `[ ]` scenarios from `SCENE
 - `api-json` / Open Banking & Webhooks: Violet `#8B5CF6`
 - `acmt`, `blmt`, `reda`, `auth` / Accounts, Loans, Directories, Regulatory: Sky/Teal `#0EA5E9`
 - Exceptions, Rejects, Bounces & Reversals (`isException: true`): Coral Red `#F43F5E`
+
+## 5. Country, Rail & Custom Format Extension Architecture (Packages 7+)
+1. **Source of Truth:** `RAIL_CATALOG.md` lists all countries, rails, format remaps, and scheme features. Check `[ ]` vs `[x]` status there whenever adding rails or formats.
+2. **Zero-Breakage Overlay Rule:** Do NOT rewrite the 60 existing scenario files (`src/scenarios/pillar1..4/`) when adding a country or rail. Instead:
+   - Define new non-ISO message schemas (such as `upi.reqpay.1.0`, `nacha.ach.file`, `swift.mt103`) in `src/schemas/regional/` and register them in `src/schemas/index.ts`.
+   - Define country profiles in `src/rails/countries.ts` and individual rail modules in `src/rails/<country_or_global>/` registered in `src/rails/index.ts`.
+   - `src/engine/railResolver.ts` infers each scenario's `FlowArchetype`, auto-selects the active country's matching `RailDefinition`, swaps or patches hop `formatId`s (`formatRemap` + `schemaPatches`), localizes currency/actors, and feeds `RailIntelligenceBar.tsx`.
+3. **Cold-Start Default & 4-Step Precedence Rule (`railResolver.ts`):**
+   - **Cold-Start (`GLOBAL`):** Missing URL hash defaults `country = 'GLOBAL'` and resolves `GLOBAL_ISO20022` (Scenario `01` landing, domestic A2A/RTGS/eBAM/regulatory, and native cross-rail `41–48`), `GLOBAL_SWIFT_CBPR` (`03`, `04`, `09`, `10`, `21–23`), or `GLOBAL_CARD_8583` (`27–40`).
+   - **Step 1 (Manual / URL Override):** Explicit URL `rail` or same-`(country, archetype)` `manualRailSelection` persists across scenarios sharing the archetype and clears on country change or incompatible archetype switch.
+   - **Step 2 (Country Primary):** Picks `COUNTRY_BY_CODE[country].defaultRailByArchetype[archetype][0]` (plus `IN_NPCI_UPI` for `44/45` and `BR_BCB_PIX` for `45`).
+   - **Step 3 (Global Domain + Country Context):** `CROSS_BORDER_WIRE` → `GLOBAL_SWIFT_CBPR`, `CARD_POS_ATM` → `GLOBAL_CARD_8583` while keeping `selectedCountry` sticky with origin context (`resolutionKind: 'GLOBAL_DOMAIN_WITH_COUNTRY_CONTEXT'`).
+   - **Step 4 (Fallback Notice):** Unmapped domestic archetypes fall back to `GLOBAL_ISO20022` with `resolutionKind: 'FALLBACK_GLOBAL_ISO'` and a visible `fallbackNotice`.
+4. **Wire Syntax Support:** `WirePayloadPane.tsx` must render `XML`, `ISO8583` (bit matrix), `JSON`, `FIXED_TEXT` (with character-position column ruler for formats like 94-char NACHA ACH), and `SWIFT_MT` (FIN block tag viewer) with bi-directional `fieldId` hover highlighting.

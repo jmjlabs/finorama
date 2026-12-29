@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && cp dist/index.html dist/404.html",
-    "verify": "esbuild src/engine/validateCatalog.ts --bundle --format=esm --platform=node --outfile=/tmp/finorama-validate.mjs && node --input-type=module -e \"import { validateCatalog } from '/tmp/finorama-validate.mjs'; const r = validateCatalog(60); console.log('Catalog audit:', r.totalScenarios, 'scenarios,', r.totalSchemas, 'schemas,', r.branchesChecked, 'branches,', r.hopsChecked, 'hops,', r.errors.length, 'errors'); if (r.errors.length) { console.error(r.errors.join('\\n')); process.exit(1); }\" && rm -f /tmp/finorama-validate.mjs",
+    "verify": "bun test",
+    "test": "bun test",
     "preview": "vite preview"
   },
   "dependencies": {

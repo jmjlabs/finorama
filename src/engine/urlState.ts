@@ -3,6 +3,9 @@ export interface DecodedUrlState {
   hop: number;
   opts: Record<string, string>;
   fields: string[];
+  country?: string;
+  rail?: string;
+  altFmt?: string;
 }
 
 export function encodeUrlState(state: DecodedUrlState): string {
@@ -10,10 +13,19 @@ export function encodeUrlState(state: DecodedUrlState): string {
   params.set('s', state.slug);
   params.set('hop', String(state.hop));
 
+  if (state.country && state.country !== 'GLOBAL') {
+    params.set('country', state.country);
+  }
+  if (state.rail) {
+    params.set('rail', state.rail);
+  }
+  if (state.altFmt) {
+    params.set('altFmt', state.altFmt);
+  }
+
   const optEntries = Object.entries(state.opts).filter(([, v]) => v !== '');
   if (optEntries.length > 0) {
-    const encodedOpts = optEntries.map(([k, v]) => `${k}:${v}`).join(',');
-    params.set('opts', encodedOpts);
+    params.set('opts', optEntries.map(([k, v]) => `${k}:${v}`).join(','));
   }
 
   if (state.fields.length > 0) {
@@ -44,5 +56,13 @@ export function decodeUrlState(hash: string, defaultSlug: string): DecodedUrlSta
   const fieldsRaw = params.get('fields') ?? '';
   const fields = fieldsRaw ? fieldsRaw.split(',').filter(Boolean) : [];
 
-  return { slug, hop, opts, fields };
+  return {
+    slug,
+    hop,
+    opts,
+    fields,
+    country: params.get('country') || undefined,
+    rail: params.get('rail') || undefined,
+    altFmt: params.get('altFmt') || undefined,
+  };
 }

@@ -9,6 +9,14 @@ interface WirePayloadPaneProps {
   onSelectField: (fieldId?: string) => void;
 }
 
+const SYNTAX_BADGE_STYLE: Record<MessageSchemaDef['syntax'], string> = {
+  XML: 'text-emerald-400',
+  ISO8583: 'text-fuchsia-400',
+  JSON: 'text-violet-400',
+  FIXED_TEXT: 'text-amber-400',
+  SWIFT_MT: 'text-sky-400',
+};
+
 export function WirePayloadPane({
   schema,
   result,
@@ -37,7 +45,7 @@ export function WirePayloadPane({
       <div className="flex items-center justify-between border-b border-[var(--fin-border)] bg-[var(--fin-surface)] px-3 py-2">
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold text-[var(--fin-text)]">{schema.formatId}</span>
-          <span className="rounded bg-[var(--fin-surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-indigo-400">
+          <span className={`rounded bg-[var(--fin-surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-semibold ${SYNTAX_BADGE_STYLE[schema.syntax]}`}>
             {schema.syntax}
           </span>
         </div>
@@ -82,6 +90,13 @@ export function WirePayloadPane({
       <div className="flex-1 overflow-auto p-3 font-mono text-[11.5px] leading-5">
         {result.lines.map((line) => {
           const isHighlighted = Boolean(highlightedFieldId && line.fieldId === highlightedFieldId);
+          const isRuler =
+            schema.syntax === 'FIXED_TEXT' &&
+            (line.text.startsWith('TENS :') || line.text.startsWith('POS  :') || line.text.startsWith('---'));
+          const isMtBlock =
+            schema.syntax === 'SWIFT_MT' &&
+            (line.text.startsWith('{') || line.text === '-}');
+
           return (
             <div
               key={line.lineNumber}
@@ -92,6 +107,10 @@ export function WirePayloadPane({
               } ${
                 isHighlighted
                   ? 'bg-[var(--fin-highlight)] font-semibold text-indigo-400 ring-1 ring-indigo-500/40'
+                  : isRuler
+                  ? 'text-amber-400/80'
+                  : isMtBlock
+                  ? 'text-sky-400'
                   : 'text-[var(--fin-text)] hover:bg-indigo-500/5'
               }`}
             >

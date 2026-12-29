@@ -1,0 +1,33 @@
+import type { MessageSchemaDef } from '../../types/simulator';
+
+export const nachaAchSchema: MessageSchemaDef = {
+  formatId: 'nacha.ach.file',
+  shortCode: 'NACHA ACH',
+  versionLabel: 'NACHA Operating Rules (94-char ASCII)',
+  syntax: 'FIXED_TEXT',
+  family: 'pacs',
+  rootTagOrMti: 'NACHA-94',
+  title: 'US NACHA ACH Fixed-Width File (94-Char Records)',
+  purpose: 'Positional ASCII batch format powering US payroll, bill-pay, and direct debits.',
+  fields: [
+    { id: 'r1_type', path: 'R1.01', recordType: '1', posRange: [1, 1], label: 'File Header Record Type', cardinality: '1..1', defaultActive: true, sampleValue: '1', plainMeaning: 'Always "1" for File Header.', laymanAnalogy: 'Cover sheet label.' },
+    { id: 'r1_dest', path: 'R1.04-13', recordType: '1', posRange: [4, 13], label: 'Immediate Destination ABA', cardinality: '1..1', defaultActive: true, sampleValue: '021000021', plainMeaning: 'Receiving Fed/ACH operator routing number.', laymanAnalogy: 'Destination sorting office ZIP.' },
+    { id: 'r1_orig', path: 'R1.14-23', recordType: '1', posRange: [14, 23], label: 'Immediate Origin ABA', cardinality: '1..1', defaultActive: true, sampleValue: '121000358', plainMeaning: 'Originating bank routing number.', laymanAnalogy: 'Sender bank branch code.' },
+    { id: 'r1_name', path: 'R1.41-63', recordType: '1', posRange: [41, 63], label: 'Immediate Destination Name', cardinality: '1..1', defaultActive: true, sampleValue: 'FEDERAL RESERVE BANK', plainMeaning: 'Name of ACH operator.', laymanAnalogy: 'Courier hub name.' },
+    { id: 'r5_type', path: 'R5.01', recordType: '5', posRange: [1, 1], label: 'Batch Header Record Type', cardinality: '1..1', defaultActive: true, sampleValue: '5', plainMeaning: 'Always "5" for Batch Header.', laymanAnalogy: 'Payroll folder tab.' },
+    { id: 'r5_svc', path: 'R5.02-04', recordType: '5', posRange: [2, 4], label: 'Service Class Code', cardinality: '1..1', defaultActive: true, sampleValue: '220', plainMeaning: '220=Credits only, 225=Debits only, 200=Mixed.', laymanAnalogy: 'Folder tag: deposits vs pulls.' },
+    { id: 'r5_co', path: 'R5.05-20', recordType: '5', posRange: [5, 20], label: 'Company Name', cardinality: '1..1', defaultActive: true, sampleValue: 'NORTHWIND CORP', plainMeaning: 'Originator name printed on customer statement.', laymanAnalogy: 'Employer name on pay stub.' },
+    { id: 'r5_sec', path: 'R5.51-53', recordType: '5', posRange: [51, 53], label: 'SEC Code (PPD / CCD / WEB)', cardinality: '1..1', defaultActive: true, sampleValue: 'PPD', plainMeaning: 'PPD = consumer payroll/debit, CCD = B2B.', laymanAnalogy: 'Rulebook category sticker.' },
+    { id: 'r5_desc', path: 'R5.54-63', recordType: '5', posRange: [54, 63], label: 'Company Entry Description', cardinality: '1..1', defaultActive: true, sampleValue: 'PAYROLL', plainMeaning: '10-char description shown on bank feed.', laymanAnalogy: 'Short memo like "PAYROLL".' },
+    { id: 'r6_type', path: 'R6.01', recordType: '6', posRange: [1, 1], label: 'Entry Detail Record Type', cardinality: '1..1', defaultActive: true, sampleValue: '6', plainMeaning: 'Always "6" for individual payment row.', laymanAnalogy: '1 employee check row.' },
+    { id: 'r6_txcd', path: 'R6.02-03', recordType: '6', posRange: [2, 3], label: 'Transaction Code', cardinality: '1..1', defaultActive: true, sampleValue: '22', plainMeaning: '22=Checking credit, 27=Checking debit.', laymanAnalogy: 'Plus (+) or Minus (-) code.' },
+    { id: 'r6_rdfi', path: 'R6.04-11', recordType: '6', posRange: [4, 11], label: 'Receiving DFI Routing (ABA)', cardinality: '1..1', defaultActive: true, sampleValue: '02100002', plainMeaning: 'First 8 digits of recipient bank ABA.', laymanAnalogy: 'Recipient bank routing ID.' },
+    { id: 'r6_acct', path: 'R6.13-29', recordType: '6', posRange: [13, 29], label: 'DFI Account Number', cardinality: '1..1', defaultActive: true, sampleValue: '00048192014', plainMeaning: 'Recipient bank account number.', laymanAnalogy: 'Employee checking number.' },
+    { id: 'r6_amt', path: 'R6.30-39', recordType: '6', posRange: [30, 39], label: 'Amount (Cents Zero-Padded)', cardinality: '1..1', defaultActive: true, sampleValue: '0000400000', plainMeaning: '10-digit amount in cents ($4,000.00).', laymanAnalogy: 'Paycheck total with no decimal point.' },
+    { id: 'r6_name', path: 'R6.55-76', recordType: '6', posRange: [55, 76], label: 'Individual Name', cardinality: '1..1', defaultActive: true, sampleValue: 'ALEX CHEN', plainMeaning: 'Payee legal name.', laymanAnalogy: 'Employee name.' },
+    { id: 'r6_trace', path: 'R6.80-94', recordType: '6', posRange: [80, 94], label: 'ODFI Trace Number', cardinality: '1..1', defaultActive: true, sampleValue: '121000350000001', plainMeaning: '15-digit unique ACH trace ID.', laymanAnalogy: 'Unique tracking number per row.' },
+    { id: 'r8_hash', path: 'R8.11-20', recordType: '8', posRange: [11, 20], label: 'Batch Control Entry Hash', cardinality: '0..1', defaultActive: true, sampleValue: '0002100002', plainMeaning: 'Sum of first 8 digits of all RDFI routing numbers.', laymanAnalogy: 'Anti-corruption checksum.' },
+    { id: 'r8_tot', path: 'R8.33-44', recordType: '8', posRange: [33, 44], label: 'Batch Total Credit Dollars', cardinality: '0..1', defaultActive: false, sampleValue: '000001200000', plainMeaning: 'Total batch credit sum in cents.', laymanAnalogy: 'Total batch payroll check.' },
+    { id: 'r9_cnt', path: 'R9.02-07', recordType: '9', posRange: [2, 7], label: 'File Control Batch Count', cardinality: '0..1', defaultActive: true, sampleValue: '000001', plainMeaning: 'Total batches in the ACH file.', laymanAnalogy: 'Final packet count.' },
+  ],
+};
