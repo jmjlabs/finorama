@@ -1,15 +1,15 @@
-import { ChevronDown, ChevronUp, Info, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import type { ResolutionKind } from '../engine/railResolver';
-import { getRailMeta } from '../rails/railMeta';
-import type { FlowArchetype, RailDefinition } from '../types/rails';
+import type { ComparisonRailEntry } from '../engine/ecosystemNavigator';
+import type { CountryCode, RailDefinition } from '../types/rails';
 
 interface RailIntelligenceBarProps {
+  countryCode: CountryCode;
+  countryName: string;
   rail: RailDefinition;
-  archetype: FlowArchetype;
-  resolutionKind: ResolutionKind;
-  contextNote?: string;
-  fallbackNotice?: string;
+  sameCountryComparisons: ComparisonRailEntry[];
+  otherEcosystemComparisons: ComparisonRailEntry[];
+  onJumpToComparison: (country: CountryCode, railId: string) => void;
 }
 
 const DELTA_STYLE: Record<string, string> = {
@@ -21,52 +21,37 @@ const DELTA_STYLE: Record<string, string> = {
 };
 
 export function RailIntelligenceBar({
+  countryCode,
+  countryName,
   rail,
-  archetype,
-  resolutionKind,
-  contextNote,
-  fallbackNotice,
+  sameCountryComparisons,
+  otherEcosystemComparisons,
+  onJumpToComparison,
 }: RailIntelligenceBarProps) {
   const [expanded, setExpanded] = useState(false);
-  const meta = getRailMeta(rail.railId, rail.shortLabel);
-  const pillText =
-    resolutionKind === 'FALLBACK_GLOBAL_ISO'
-      ? fallbackNotice
-      : resolutionKind === 'GLOBAL_DOMAIN_WITH_COUNTRY_CONTEXT'
-      ? contextNote
-      : undefined;
+  const hasComparisons = sameCountryComparisons.length > 0 || otherEcosystemComparisons.length > 0;
 
   return (
-    <div className="border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-4 py-1.5 text-[11px]">
+    <div className="border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-3 py-1.5 text-[11px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 rounded bg-indigo-500/20 px-1.5 py-0.5 font-semibold text-indigo-400">
             <Sparkles className="h-3 w-3" /> {rail.shortLabel}
           </span>
           <span className="inline-flex items-center gap-1 rounded bg-[var(--fin-bg)] px-2 py-0.5 text-[10px]">
-            <span className="text-[var(--fin-text-muted)]">Speed:</span>
-            <strong className="text-[var(--fin-text)]">{meta.speed}</strong>
+            <span className="text-[var(--fin-text-muted)]">Operator:</span>
+            <strong className="max-w-[170px] truncate text-[var(--fin-text)]">{rail.operator}</strong>
           </span>
           <span className="inline-flex items-center gap-1 rounded bg-[var(--fin-bg)] px-2 py-0.5 text-[10px]">
-            <span className="text-[var(--fin-text-muted)]">Settlement:</span>
-            <strong className="text-[var(--fin-text)]">{meta.settlement}</strong>
+            <span className="text-[var(--fin-text-muted)]">Speed:</span>
+            <strong className="text-[var(--fin-text)]">{rail.speedBadge}</strong>
           </span>
           <span className="inline-flex items-center gap-1 rounded bg-[var(--fin-bg)] px-2 py-0.5 text-[10px]">
             <span className="text-[var(--fin-text-muted)]">Wire:</span>
-            <strong className="font-mono text-indigo-400">{meta.wireFormat}</strong>
+            <strong className="font-mono text-indigo-400">{rail.syntaxBadge}</strong>
           </span>
-          {pillText && (
-            <span
-              className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] ${
-                resolutionKind === 'FALLBACK_GLOBAL_ISO'
-                  ? 'border-amber-500/40 bg-amber-500/10 text-amber-400'
-                  : 'border-sky-500/40 bg-sky-500/10 text-sky-400'
-              }`}
-            >
-              <Info className="h-3 w-3" /> {pillText}
-            </span>
-          )}
         </div>
+
         <button
           type="button"
           onClick={() => setExpanded((e) => !e)}
@@ -77,11 +62,48 @@ export function RailIntelligenceBar({
         </button>
       </div>
 
+      {hasComparisons && (
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+          <span className="font-semibold text-[var(--fin-text-muted)]">Compare Same Goal On:</span>
+          {sameCountryComparisons.length > 0 && (
+            <>
+              <span className="text-[var(--fin-text-muted)]">
+                Also in {countryCode === 'GLOBAL' ? 'Global' : countryName.split(' ')[0]}:
+              </span>
+              {sameCountryComparisons.map((entry) => (
+                <button
+                  key={`${entry.country}:${entry.rail.railId}`}
+                  type="button"
+                  onClick={() => onJumpToComparison(entry.country, entry.rail.railId)}
+                  className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-400 transition hover:bg-emerald-500/20"
+                >
+                  {entry.rail.shortLabel}
+                </button>
+              ))}
+            </>
+          )}
+          {otherEcosystemComparisons.length > 0 && (
+            <>
+              <span className="ml-1 text-[var(--fin-text-muted)]">Other Countries:</span>
+              {otherEcosystemComparisons.map((entry) => (
+                <button
+                  key={`${entry.country}:${entry.rail.railId}`}
+                  type="button"
+                  onClick={() => onJumpToComparison(entry.country, entry.rail.railId)}
+                  className="rounded-full border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2 py-0.5 font-medium text-[var(--fin-text)] transition hover:border-indigo-500/60"
+                >
+                  {entry.flagEmoji} {entry.rail.shortLabel}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
       {expanded && (
         <div className="mt-1.5 space-y-1.5 border-t border-[var(--fin-border)]/70 pt-1.5 pb-0.5">
           <div className="text-[10.5px] text-[var(--fin-text-muted)]">
-            <strong className="text-[var(--fin-text)]">{rail.operator}</strong> · {rail.settlementModel} ·{' '}
-            <span className="font-mono text-[9.5px]">{archetype}</span>
+            <strong className="text-[var(--fin-text)]">{rail.name}</strong> · {rail.settlementModel} · {rail.rulebookVersion}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {rail.featuresBrought.map((feat) => (

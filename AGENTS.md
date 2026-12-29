@@ -34,8 +34,8 @@ Follow these 6 steps whenever asked to build pending `[ ]` scenarios from `SCENE
    - Implement `buildHops(inputs, options)` with `elapsedTime`, `ledgerDeltas` (`holdDelta` vs `settledDelta`), `fieldOverrides` tagged with `lineage` (`'BORN' | 'CARRIED' | 'TRANSFORMED' | 'STRIPPED'`), and `strippedFromPrevious` notices at trust boundaries.
 4. **Register in Barrel (`src/scenarios/index.ts`):**
    - Import the new `ScenarioDefinition` and insert it into `SCENARIO_LIST` in ascending `number` order.
-5. **Verify Compilation & Catalog Integrity:**
-   - Run `bun run build` and `bun test` (via `src/engine/validateCatalog.test.ts`). Fix all TypeScript or missing `formatId` / `actorId` issues.
+5. **Verify Compilation & Catalog Integrity (Bun only — never `npm`/`npx`):**
+   - Run `bun run verify`, `bun test` (via `src/engine/validateCatalog.test.ts`), and `bun run build`. Fix all TypeScript or missing `formatId` / `actorId` issues.
 6. **Update Progress in `SCENE_CATALOG.md`:**
    - Flip the completed scenario checkbox from `- [ ]` to `- [x]` in `SCENE_CATALOG.md`.
 
@@ -55,10 +55,12 @@ Follow these 6 steps whenever asked to build pending `[ ]` scenarios from `SCENE
    - Define new non-ISO message schemas (such as `upi.reqpay.1.0`, `nacha.ach.file`, `swift.mt103`) in `src/schemas/regional/` and register them in `src/schemas/index.ts`.
    - Define country profiles in `src/rails/countries.ts` and individual rail modules in `src/rails/<country_or_global>/` registered in `src/rails/index.ts`.
    - `src/engine/railResolver.ts` infers each scenario's `FlowArchetype`, auto-selects the active country's matching `RailDefinition`, swaps or patches hop `formatId`s (`formatRemap` + `schemaPatches`), localizes currency/actors, and feeds `RailIntelligenceBar.tsx`.
-3. **Cold-Start Default & 4-Step Precedence Rule (`railResolver.ts`):**
-   - **Cold-Start (`GLOBAL`):** Missing URL hash defaults `country = 'GLOBAL'` and resolves `GLOBAL_ISO20022` (Scenario `01` landing, domestic A2A/RTGS/eBAM/regulatory, and native cross-rail `41–48`), `GLOBAL_SWIFT_CBPR` (`03`, `04`, `09`, `10`, `21–23`), or `GLOBAL_CARD_8583` (`27–40`).
-   - **Step 1 (Manual / URL Override):** Explicit URL `rail` or same-`(country, archetype)` `manualRailSelection` persists across scenarios sharing the archetype and clears on country change or incompatible archetype switch.
-   - **Step 2 (Country Primary):** Picks `COUNTRY_BY_CODE[country].defaultRailByArchetype[archetype][0]` (plus `IN_NPCI_UPI` for `44/45` and `BR_BCB_PIX` for `45`).
-   - **Step 3 (Global Domain + Country Context):** `CROSS_BORDER_WIRE` → `GLOBAL_SWIFT_CBPR`, `CARD_POS_ATM` → `GLOBAL_CARD_8583` while keeping `selectedCountry` sticky with origin context (`resolutionKind: 'GLOBAL_DOMAIN_WITH_COUNTRY_CONTEXT'`).
-   - **Step 4 (Fallback Notice):** Unmapped domestic archetypes fall back to `GLOBAL_ISO20022` with `resolutionKind: 'FALLBACK_GLOBAL_ISO'` and a visible `fallbackNotice`.
-4. **Wire Syntax Support:** `WirePayloadPane.tsx` must render `XML`, `ISO8583` (bit matrix), `JSON`, `FIXED_TEXT` (with character-position column ruler for formats like 94-char NACHA ACH), and `SWIFT_MT` (FIN block tag viewer) with bi-directional `fieldId` hover highlighting.
+3. **3-Level `Ecosystem → Rail → Supported Scenarios` Navigation (`ecosystemNavigator.ts` & `railResolver.ts`):**
+   - Every `RailDefinition` declares `speedBadge`, `syntaxBadge`, `supportedScenarioNumbers`, and optional `scenarioTitleOverrides`.
+   - **Cold-Start (`GLOBAL`):** Missing URL hash defaults `country = 'GLOBAL'`, `railId = 'GLOBAL_ISO20022'`, `scenarioNumber = 1`.
+   - **Ecosystem Switch:** Picks the highest-priority rail in the new ecosystem supporting the active scenario (or falls back to the ecosystem's primary rail + its first supported scenario).
+   - **Rail Switch:** Keeps the active scenario when listed in `supportedScenarioNumbers` (e.g., `UPI → IMPS → NEFT → RTGS` on `#01`), otherwise jumps to `supportedScenarioNumbers[0]`.
+   - **Cross-Rail Comparison:** `getSameGoalComparisons` feeds the `"Compare Same Goal On:"` strip in `RailIntelligenceBar.tsx` for instant same-country and cross-country rail switching.
+   - **Country Resolution Precedence:** `railResolver.ts` retains the 4-step precedence helper (`MANUAL_OVERRIDE` → `COUNTRY_PRIMARY` → `GLOBAL_DOMAIN_WITH_COUNTRY_CONTEXT` → `FALLBACK_GLOBAL_ISO`) for programmatic lookups and URL hydration.
+4. **Bun-Only Toolchain:** Always use `bun install`, `bun run dev`, `bun run verify`, `bun test`, and `bun run build` (never `npm` or `npx`). `.github/workflows/deploy.yml` reuses `jmjlabs/.github/.github/workflows/deploy-pages.yaml@main`, which auto-detects Bun.
+5. **Wire Syntax Support:** `WirePayloadPane.tsx` must render `XML`, `ISO8583` (bit matrix), `JSON`, `FIXED_TEXT` (with character-position column ruler for formats like 94-char NACHA ACH), and `SWIFT_MT` (FIN block tag viewer) with bi-directional `fieldId` hover highlighting.

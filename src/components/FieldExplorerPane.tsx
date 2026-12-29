@@ -130,8 +130,9 @@ export function FieldExplorerPane({
             disabled={hopIndex >= hopCount - 1}
             className="inline-flex items-center gap-1 rounded bg-indigo-500 px-3 py-1 text-[10.5px] font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-40"
           >
-            {hopIndex >= hopCount - 1 ? 'Done' : 'Next Hop'}
+            {hopIndex >= hopCount - 1 ? `Done (Step ${hopIndex + 1} of ${hopCount})` : `Next Hop`}
             {hopIndex < hopCount - 1 && <ArrowRight className="h-3 w-3" />}
+            {hopIndex < hopCount - 1 && <span className="opacity-80">(Step {hopIndex + 1} of {hopCount})</span>}
           </button>
         </div>
 

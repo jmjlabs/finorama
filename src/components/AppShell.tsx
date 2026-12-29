@@ -1,15 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { getDefaultInputs, getDefaultOptions } from '../engine/appDefaults';
+import {
+  findBestTargetForScenario,
+  getRailsForEcosystem,
+  getSameGoalComparisons,
+  getScenarioDisplayTitle,
+  getSupportedScenarioNumbers,
+  resolveEcosystemSelection,
+  resolveRailSelection,
+} from '../engine/ecosystemNavigator';
 import { synthesizeIso8583Payload } from '../engine/iso8583Synthesizer';
 import { synthesizeJsonPayload } from '../engine/jsonSynthesizer';
-import {
-  applyCountryAndRailToFlow, autoResolveRail, getEffectiveSchema,
-  getValidRailsForScenario, inferScenarioArchetype, isCompatibleManualArchetype,
-  type ManualRailSelection,
-} from '../engine/railResolver';
+import { applyCountryAndRailToFlow, getEffectiveSchema } from '../engine/railResolver';
 import { synthesizeFixedTextPayload, synthesizeSwiftMtPayload } from '../engine/textFormatSynthesizer';
 import { decodeUrlState, encodeUrlState } from '../engine/urlState';
 import { synthesizeXmlPayload } from '../engine/xmlSynthesizer';
+import { COUNTRY_BY_CODE, RAIL_REGISTRY } from '../rails';
 import { SCENARIO_LIST } from '../scenarios';
 import { SCHEMA_REGISTRY } from '../schemas';
 import type { CountryCode } from '../types/rails';
@@ -25,20 +31,24 @@ import { WirePayloadPane } from './WirePayloadPane';
 export function AppShell() {
   const fallbackSlug = SCENARIO_LIST[0].slug;
   const initialUrl = useMemo(() => decodeUrlState(window.location.hash, fallbackSlug), [fallbackSlug]);
-  const initialCountry = (initialUrl.country as CountryCode) || 'GLOBAL';
+  const initialCountry: CountryCode = (initialUrl.country as CountryCode) || 'GLOBAL';
+  const initialScenario = useMemo(() => SCENARIO_LIST.find((s) => s.slug === initialUrl.slug) ?? SCENARIO_LIST[0], [initialUrl.slug]);
+  const initialRailId = useMemo(() => {
+    if (initialUrl.rail && RAIL_REGISTRY[initialUrl.rail]) return initialUrl.rail;
+    return resolveEcosystemSelection(initialCountry, initialScenario.number).rail.railId;
+  }, [initialUrl.rail, initialCountry, initialScenario.number]);
 
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [readingDepth, setReadingDepth] = useState<ReadingDepth>('simple');
-  const [slug, setSlug] = useState(initialUrl.slug);
+  const [slug, setSlug] = useState(initialScenario.slug);
   const [countryCode, setCountryCode] = useState<CountryCode>(initialCountry);
-  const [explicitUrlRailId, setExplicitUrlRailId] = useState<string | undefined>(initialUrl.rail);
-  const [manualRailSelection, setManualRailSelection] = useState<ManualRailSelection | null>(null);
+  const [railId, setRailId] = useState<string>(initialRailId);
   const [altFormatLabel, setAltFormatLabel] = useState<string | undefined>(initialUrl.altFmt);
   const [hopIndex, setHopIndex] = useState(initialUrl.hop);
-  const [inputs, setInputs] = useState<TransactionInputs>(() => getDefaultInputs(initialUrl.slug, initialCountry));
+  const [inputs, setInputs] = useState<TransactionInputs>(() => getDefaultInputs(initialScenario.slug, initialCountry));
   const [inputsEdited, setInputsEdited] = useState(false);
-  const [options, setOptions] = useState<Record<string, string>>(() => ({ ...getDefaultOptions(initialUrl.slug), ...initialUrl.opts }));
+  const [options, setOptions] = useState<Record<string, string>>(() => ({ ...getDefaultOptions(initialScenario.slug), ...initialUrl.opts }));
   const [activeTab, setActiveTab] = useState<ExplorerTab>('active');
   const [highlightedFieldId, setHighlightedFieldId] = useState<string | undefined>();
   const [userOptionals, setUserOptionals] = useState<Set<string>>(() => new Set(initialUrl.fields));
@@ -47,12 +57,17 @@ export function AppShell() {
   const [isPlaying, setIsPlaying] = useState(false);
 
   const scenario = useMemo(() => SCENARIO_LIST.find((s) => s.slug === slug) ?? SCENARIO_LIST[0], [slug]);
-  const validRails = useMemo(() => getValidRailsForScenario(countryCode, scenario), [countryCode, scenario]);
-  const resolution = useMemo(
-    () => autoResolveRail(countryCode, scenario, manualRailSelection, explicitUrlRailId),
-    [countryCode, scenario, manualRailSelection, explicitUrlRailId]
+  const countryProfile = COUNTRY_BY_CODE[countryCode] ?? COUNTRY_BY_CODE.GLOBAL;
+  const ecosystemRails = useMemo(() => getRailsForEcosystem(countryCode), [countryCode]);
+  const activeRail = useMemo(
+    () => ecosystemRails.find((r) => r.railId === railId) ?? RAIL_REGISTRY[railId] ?? ecosystemRails[0],
+    [ecosystemRails, railId]
   );
-  const { rail: activeRail, archetype, resolutionKind, contextNote, fallbackNotice } = resolution;
+  const displayTitle = useMemo(() => getScenarioDisplayTitle(scenario, activeRail), [scenario, activeRail]);
+  const comparisons = useMemo(
+    () => getSameGoalComparisons(scenario.number, countryCode, activeRail.railId),
+    [scenario.number, countryCode, activeRail.railId]
+  );
 
   const { actors, hops, effectiveInputs } = useMemo(
     () => applyCountryAndRailToFlow({ countryCode, rail: activeRail, scenario, inputs, options, altFormatLabel }),
@@ -116,17 +131,14 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [hops.length]);
 
-  const selectScenario = (nextSlug: string, resetManual = false) => {
-    const nextSc = SCENARIO_LIST.find((s) => s.slug === nextSlug) ?? SCENARIO_LIST[0];
-    const nextArch = inferScenarioArchetype(nextSc);
-    setExplicitUrlRailId(undefined);
-    if (resetManual || (manualRailSelection && (manualRailSelection.country !== countryCode || !isCompatibleManualArchetype(manualRailSelection.archetype, nextArch)))) {
-      setManualRailSelection(null);
-    }
+  const resetTransientState = (nextSlug: string, nextCountry: CountryCode, forceResetInputs = false) => {
     setSlug(nextSlug);
     setHopIndex(0);
     setAltFormatLabel(undefined);
-    if (!inputsEdited || resetManual) { setInputs(getDefaultInputs(nextSlug, countryCode)); if (resetManual) setInputsEdited(false); }
+    if (!inputsEdited || forceResetInputs) {
+      setInputs(getDefaultInputs(nextSlug, nextCountry));
+      if (forceResetInputs) setInputsEdited(false);
+    }
     setOptions(getDefaultOptions(nextSlug));
     setUserOptionals(new Set());
     setDisabledOptionals(new Set());
@@ -135,27 +147,73 @@ export function AppShell() {
     setIsPlaying(false);
   };
 
+  const handleSelectCountry = (nextCountry: CountryCode) => {
+    const next = resolveEcosystemSelection(nextCountry, scenario.number);
+    const nextSc = SCENARIO_LIST.find((s) => s.number === next.scenarioNumber) ?? SCENARIO_LIST[0];
+    setCountryCode(next.country);
+    setRailId(next.rail.railId);
+    resetTransientState(nextSc.slug, next.country, !inputsEdited);
+  };
+
+  const handleSelectRail = (nextRailId: string) => {
+    const next = resolveRailSelection(nextRailId, scenario.number, countryCode);
+    const nextSc = SCENARIO_LIST.find((s) => s.number === next.scenarioNumber) ?? scenario;
+    setRailId(next.rail.railId);
+    if (nextSc.slug !== slug) resetTransientState(nextSc.slug, countryCode);
+    else { setHopIndex(0); setAltFormatLabel(undefined); setHighlightedFieldId(undefined); setIsPlaying(false); }
+  };
+
+  const handleSelectScenario = (nextSlug: string) => {
+    const nextSc = SCENARIO_LIST.find((s) => s.slug === nextSlug) ?? SCENARIO_LIST[0];
+    if (getSupportedScenarioNumbers(activeRail, countryCode).includes(nextSc.number)) {
+      resetTransientState(nextSc.slug, countryCode);
+      return;
+    }
+    const target = findBestTargetForScenario(nextSc.number, countryCode);
+    setCountryCode(target.country);
+    setRailId(target.rail.railId);
+    resetTransientState(nextSc.slug, target.country);
+  };
+
+  const handleJumpComparison = (targetCountry: CountryCode, targetRailId: string) => {
+    setCountryCode(targetCountry);
+    setRailId(targetRailId);
+    setAltFormatLabel(undefined);
+    setHopIndex(0);
+    setHighlightedFieldId(undefined);
+    if (!inputsEdited) setInputs(getDefaultInputs(scenario.slug, targetCountry));
+  };
+
   const stepHop = (delta: number) => setHopIndex((p) => Math.min(hops.length - 1, Math.max(0, p + delta)));
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[var(--fin-bg)] text-[var(--fin-text)]">
-      <ScenarioDrawer scenarios={SCENARIO_LIST} selectedSlug={scenario.slug} isOpen={drawerOpen} onToggleOpen={() => setDrawerOpen((p) => !p)} onSelectScenario={(s) => selectScenario(s, false)} />
+      <ScenarioDrawer
+        scenarios={SCENARIO_LIST} countryCode={countryCode} countryFlag={countryProfile.flagEmoji}
+        countryName={countryProfile.name} ecosystemRails={ecosystemRails} activeRail={activeRail}
+        selectedSlug={scenario.slug} isOpen={drawerOpen} onToggleOpen={() => setDrawerOpen((p) => !p)}
+        onSelectRail={handleSelectRail} onSelectScenario={handleSelectScenario}
+        onSwitchToGlobal={() => handleSelectCountry('GLOBAL')}
+      />
       <main className="flex min-w-0 flex-1 flex-col">
         <ControlDeck
-          scenario={scenario} inputs={effectiveInputs} options={options} inputsEdited={inputsEdited}
-          theme={theme} readingDepth={readingDepth} countryCode={countryCode} validRails={validRails}
-          activeRail={activeRail} altFormatLabel={altFormatLabel} resolutionKind={resolutionKind}
-          resolutionNote={fallbackNotice ?? contextNote} onToggleDrawer={() => setDrawerOpen((p) => !p)}
-          onChangeReadingDepth={setReadingDepth}
-          onChangeCountry={(next) => { setCountryCode(next); setExplicitUrlRailId(undefined); setManualRailSelection(null); setAltFormatLabel(undefined); if (!inputsEdited) setInputs(getDefaultInputs(scenario.slug, next)); setHopIndex(0); }}
-          onChangeRail={(railId) => { setExplicitUrlRailId(undefined); setManualRailSelection({ country: countryCode, archetype, railId }); setAltFormatLabel(undefined); setHopIndex(0); }}
+          scenario={scenario} displayTitle={displayTitle} inputs={effectiveInputs} options={options}
+          inputsEdited={inputsEdited} theme={theme} readingDepth={readingDepth} countryCode={countryCode}
+          ecosystemRails={ecosystemRails} activeRail={activeRail} altFormatLabel={altFormatLabel}
+          onToggleDrawer={() => setDrawerOpen((p) => !p)} onChangeReadingDepth={setReadingDepth}
+          onChangeCountry={handleSelectCountry} onChangeRail={handleSelectRail}
           onChangeAltFormat={(fmt) => { setAltFormatLabel(fmt); setHopIndex(0); }}
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onChangeInput={(k, v) => { setInputsEdited(true); setInputs((prev) => ({ ...prev, [k]: v })); }}
           onChangeOption={(id, val) => { setOptions((prev) => ({ ...prev, [id]: val })); setHopIndex(0); }}
-          onReset={() => selectScenario(scenario.slug, true)}
+          onReset={() => resetTransientState(scenario.slug, countryCode, true)}
         />
-        <RailIntelligenceBar rail={activeRail} archetype={archetype} resolutionKind={resolutionKind} contextNote={contextNote} fallbackNotice={fallbackNotice} />
+        <RailIntelligenceBar
+          countryCode={countryCode} countryName={countryProfile.name} rail={activeRail}
+          sameCountryComparisons={comparisons.sameCountryRails}
+          otherEcosystemComparisons={comparisons.otherEcosystemRails}
+          onJumpToComparison={handleJumpComparison}
+        />
         <div className="h-44 shrink-0">
           <NetworkStageSvg actors={actors} hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} onSelectHop={setHopIndex} />
         </div>

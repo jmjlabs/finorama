@@ -1,6 +1,14 @@
-import { ChevronDown, ChevronRight, PanelLeftClose, PanelLeftOpen, Search, Star } from 'lucide-react';
+import { ChevronDown, ChevronRight, Globe, PanelLeftClose, PanelLeftOpen, Search, Star } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GOAL_GROUPS, START_HERE_ITEMS } from '../scenarios/goalGroups';
+import {
+  getScenarioDisplayTitle,
+  getScenarioGoalGroup,
+  getSupportedScenarioNumbers,
+  GOAL_GROUP_LABELS,
+  GOAL_GROUP_ORDER,
+} from '../engine/ecosystemNavigator';
+import { START_HERE_ITEMS } from '../scenarios/goalGroups';
+import type { CountryCode, RailDefinition } from '../types/rails';
 import type { PillarId, ScenarioDefinition } from '../types/simulator';
 
 const PILLARS: Array<{ id: PillarId; label: string }> = [
@@ -10,26 +18,39 @@ const PILLARS: Array<{ id: PillarId; label: string }> = [
   { id: 'IV', label: 'IV. Treasury / RTGS / eBAM' },
 ];
 
+type GlobalFilter = 'ALL' | 'A2A_ISO' | 'SWIFT' | 'CARDS' | 'CROSS_RAIL';
+
+const GLOBAL_FILTERS: Array<{ id: GlobalFilter; label: string }> = [
+  { id: 'ALL', label: 'All 60' },
+  { id: 'A2A_ISO', label: 'A2A ISO 20022' },
+  { id: 'SWIFT', label: 'SWIFT CBPR+' },
+  { id: 'CARDS', label: 'Cards & ATM' },
+  { id: 'CROSS_RAIL', label: 'Cross-Rail' },
+];
+
 interface ScenarioDrawerProps {
   scenarios: ScenarioDefinition[];
+  countryCode: CountryCode;
+  countryFlag: string;
+  countryName: string;
+  ecosystemRails: RailDefinition[];
+  activeRail: RailDefinition;
   selectedSlug: string;
   isOpen: boolean;
   onToggleOpen: () => void;
+  onSelectRail: (railId: string) => void;
   onSelectScenario: (slug: string) => void;
+  onSwitchToGlobal: () => void;
 }
 
 export function ScenarioDrawer({
-  scenarios,
-  selectedSlug,
-  isOpen,
-  onToggleOpen,
-  onSelectScenario,
+  scenarios, countryCode, countryFlag, countryName, ecosystemRails, activeRail,
+  selectedSlug, isOpen, onToggleOpen, onSelectRail, onSelectScenario, onSwitchToGlobal,
 }: ScenarioDrawerProps) {
   const [query, setQuery] = useState('');
+  const [globalFilter, setGlobalFilter] = useState<GlobalFilter>('ALL');
   const [viewMode, setViewMode] = useState<'goal' | 'pillar'>('goal');
-  const [openGroups, setOpenGroups] = useState<Set<string>>(
-    () => new Set(GOAL_GROUPS.filter((g) => g.defaultExpanded).map((g) => g.id))
-  );
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(['SEND_MONEY', 'BILLS_AUTOPAY']));
   const searchRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -46,18 +67,30 @@ export function ScenarioDrawer({
 
   const byNumber = useMemo(() => new Map(scenarios.map((s) => [s.number, s])), [scenarios]);
   const q = query.trim().toLowerCase();
+  const isGlobal = countryCode === 'GLOBAL';
 
-  const filtered = useMemo(() => {
-    if (!q) return scenarios;
-    return scenarios.filter(
-      (s) =>
-        s.title.toLowerCase().includes(q) ||
-        s.shortStory.toLowerCase().includes(q) ||
-        s.slug.toLowerCase().includes(q) ||
-        String(s.number).padStart(2, '0').includes(q) ||
-        s.protocolsUsed.some((p) => p.toLowerCase().includes(q))
-    );
-  }, [scenarios, q]);
+  const supportedNums = useMemo(
+    () => new Set(getSupportedScenarioNumbers(activeRail, countryCode)),
+    [activeRail, countryCode]
+  );
+
+  const visibleScenarios = useMemo(() => {
+    if (q) {
+      return scenarios.filter(
+        (s) =>
+          s.title.toLowerCase().includes(q) ||
+          s.shortStory.toLowerCase().includes(q) ||
+          String(s.number).padStart(2, '0').includes(q) ||
+          s.protocolsUsed.some((p) => p.toLowerCase().includes(q))
+      );
+    }
+    if (!isGlobal) return scenarios.filter((s) => supportedNums.has(s.number));
+    if (globalFilter === 'ALL') return scenarios;
+    if (globalFilter === 'SWIFT') return scenarios.filter((s) => [3, 4, 9, 10, 12, 17, 21, 22, 23, 24, 46, 57, 60].includes(s.number));
+    if (globalFilter === 'CARDS') return scenarios.filter((s) => s.number >= 27 && s.number <= 40);
+    if (globalFilter === 'CROSS_RAIL') return scenarios.filter((s) => s.number >= 41 && s.number <= 48);
+    return scenarios.filter((s) => s.number <= 26 || s.number >= 49);
+  }, [scenarios, q, isGlobal, supportedNums, globalFilter]);
 
   const toggleGroup = (id: string) =>
     setOpenGroups((prev) => {
@@ -70,46 +103,33 @@ export function ScenarioDrawer({
   if (!isOpen) {
     return (
       <aside className="flex w-11 shrink-0 flex-col items-center border-r border-[var(--fin-border)] bg-[var(--fin-surface)] py-3">
-        <button type="button" onClick={onToggleOpen} className="rounded p-1.5 text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)] hover:text-[var(--fin-text)]" aria-label="Open scenario drawer">
+        <button type="button" onClick={onToggleOpen} className="rounded p-1.5 text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)]" aria-label="Open scenario drawer">
           <PanelLeftOpen className="h-4 w-4" />
         </button>
       </aside>
     );
   }
 
-  const renderScenarioButton = (scenario: ScenarioDefinition) => {
-    const active = scenario.slug === selectedSlug;
-    return (
-      <li key={scenario.slug}>
-        <button
-          type="button"
-          onClick={() => onSelectScenario(scenario.slug)}
-          className={`w-full rounded-md border px-2.5 py-1.5 text-left transition ${
-            active
-              ? 'border-indigo-500/60 bg-indigo-500/15 text-[var(--fin-text)]'
-              : 'border-transparent text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)] hover:text-[var(--fin-text)]'
-          }`}
-        >
-          <div className="truncate text-[11px] font-semibold">
-            #{String(scenario.number).padStart(2, '0')} {scenario.title}
-          </div>
-        </button>
-      </li>
-    );
-  };
+  const renderRow = (s: ScenarioDefinition) => (
+    <li key={s.slug}>
+      <button type="button" onClick={() => onSelectScenario(s.slug)} className={`w-full rounded-md border px-2 py-1.5 text-left text-[11px] transition ${s.slug === selectedSlug ? 'border-indigo-500/60 bg-indigo-500/15 font-semibold text-[var(--fin-text)]' : 'border-transparent text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)] hover:text-[var(--fin-text)]'}`}>
+        <span className="block truncate">#{String(s.number).padStart(2, '0')} {getScenarioDisplayTitle(s, activeRail)}</span>
+      </button>
+    </li>
+  );
 
   return (
     <aside className="flex w-72 shrink-0 flex-col border-r border-[var(--fin-border)] bg-[var(--fin-surface)]">
       <div className="flex items-center justify-between border-b border-[var(--fin-border)] px-3 py-2">
-        <span className="text-xs font-semibold uppercase tracking-wider text-[var(--fin-text)]">
-          Finorama ({scenarios.length})
+        <span className="truncate text-xs font-semibold uppercase tracking-wider text-[var(--fin-text)]">
+          {countryFlag} {isGlobal ? 'Global Reference' : countryName}
         </span>
-        <button type="button" onClick={onToggleOpen} className="rounded p-1 text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)]" aria-label="Collapse scenario drawer">
+        <button type="button" onClick={onToggleOpen} className="rounded p-1 text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)]" aria-label="Collapse drawer">
           <PanelLeftClose className="h-4 w-4" />
         </button>
       </div>
 
-      <div className="space-y-2 border-b border-[var(--fin-border)] p-2.5">
+      <div className="border-b border-[var(--fin-border)] p-2">
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--fin-text-muted)]" />
           <input
@@ -117,86 +137,101 @@ export function ScenarioDrawer({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search (press /) UPI, NEFT, card..."
+            placeholder="Search all 60 (press /)..."
             className="w-full rounded-md border border-[var(--fin-border)] bg-[var(--fin-bg)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--fin-text)] placeholder:text-[var(--fin-text-muted)] focus:border-indigo-500 focus:outline-none"
           />
-        </div>
-        <div className="grid grid-cols-2 gap-1 rounded-md bg-[var(--fin-bg)] p-0.5 text-[10.5px]">
-          <button type="button" onClick={() => setViewMode('goal')} className={`rounded py-1 font-medium transition ${viewMode === 'goal' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}>
-            By Everyday Goal
-          </button>
-          <button type="button" onClick={() => setViewMode('pillar')} className={`rounded py-1 font-medium transition ${viewMode === 'pillar' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}>
-            All 60 by Pillar
-          </button>
         </div>
       </div>
 
       <div className="flex-1 space-y-2.5 overflow-y-auto p-2">
-        {!q && (
-          <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2">
-            <div className="mb-1.5 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
-              <Star className="h-3 w-3 fill-amber-400" /> Start Here (5 Essential Flows)
+        {!isGlobal && !q && (
+          <div>
+            <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--fin-text-muted)]">Step A · Rails in {countryName}</div>
+            <div className="grid grid-cols-2 gap-1">
+              {ecosystemRails.map((rail) => (
+                <button key={rail.railId} type="button" onClick={() => onSelectRail(rail.railId)} className={`rounded-md border p-1.5 text-left transition ${rail.railId === activeRail.railId ? 'border-emerald-500/70 bg-emerald-500/15 text-[var(--fin-text)]' : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
+                  <div className="truncate text-[10.5px] font-semibold">{rail.shortLabel}</div>
+                  <div className="truncate text-[9px] opacity-80">{rail.speedBadge}</div>
+                  <div className="truncate font-mono text-[8.5px] text-indigo-400">{rail.syntaxBadge}</div>
+                </button>
+              ))}
             </div>
-            <div className="space-y-1">
-              {START_HERE_ITEMS.map((item) => {
-                const sc = byNumber.get(item.number);
-                if (!sc) return null;
-                const active = sc.slug === selectedSlug;
-                return (
-                  <button
-                    key={item.number}
-                    type="button"
-                    onClick={() => onSelectScenario(sc.slug)}
-                    className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[11px] transition ${
-                      active ? 'bg-amber-500/20 font-semibold text-amber-300' : 'text-[var(--fin-text)] hover:bg-[var(--fin-surface-2)]'
-                    }`}
-                  >
-                    <span>#{String(item.number).padStart(2, '0')} {item.label}</span>
-                    <span className="text-[9.5px] text-[var(--fin-text-muted)]">{item.hint}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <div className="mt-2.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--fin-text-muted)]">Step B · {activeRail.shortLabel} ({visibleScenarios.length} flows)</div>
           </div>
         )}
 
-        {viewMode === 'goal' ? (
-          GOAL_GROUPS.map((group) => {
-            const items = filtered.filter((s) => group.numbers.includes(s.number));
-            if (q && items.length === 0) return null;
-            const expanded = Boolean(q) || openGroups.has(group.id);
+        {isGlobal && !q && (
+          <>
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2">
+              <div className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                <Star className="h-3 w-3 fill-amber-400" /> Start Here: 5 Essential Flows
+              </div>
+              <div className="space-y-0.5">
+                {START_HERE_ITEMS.map((item) => {
+                  const sc = byNumber.get(item.number);
+                  if (!sc) return null;
+                  return (
+                    <button key={item.number} type="button" onClick={() => onSelectScenario(sc.slug)} className={`flex w-full items-center justify-between rounded px-1.5 py-1 text-left text-[10.5px] ${sc.slug === selectedSlug ? 'bg-amber-500/20 font-semibold text-amber-300' : 'text-[var(--fin-text)] hover:bg-[var(--fin-surface-2)]'}`}>
+                      <span>#{String(item.number).padStart(2, '0')} {item.label}</span>
+                      <span className="text-[9px] text-[var(--fin-text-muted)]">{item.hint}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {GLOBAL_FILTERS.map((f) => (
+                <button key={f.id} type="button" onClick={() => setGlobalFilter(f.id)} className={`rounded-full border px-2 py-0.5 text-[9.5px] font-medium ${globalFilter === f.id ? 'border-indigo-500 bg-indigo-500 text-white' : 'border-[var(--fin-border)] text-[var(--fin-text-muted)]'}`}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-1 rounded bg-[var(--fin-bg)] p-0.5 text-[10px]">
+              <button type="button" onClick={() => setViewMode('goal')} className={`rounded py-0.5 font-medium ${viewMode === 'goal' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}>By Goal</button>
+              <button type="button" onClick={() => setViewMode('pillar')} className={`rounded py-0.5 font-medium ${viewMode === 'pillar' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}>Pillar I–IV</button>
+            </div>
+          </>
+        )}
+
+        {(viewMode === 'goal' || !isGlobal || Boolean(q)) ? (
+          GOAL_GROUP_ORDER.map((groupId) => {
+            const items = visibleScenarios.filter((s) => getScenarioGoalGroup(s.number) === groupId);
+            if (items.length === 0) return null;
+            const expanded = Boolean(q) || !isGlobal || globalFilter !== 'ALL' || openGroups.has(groupId);
             return (
-              <div key={group.id} className="rounded-md border border-[var(--fin-border)]/70">
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(group.id)}
-                  className="flex w-full items-center justify-between px-2 py-1.5 text-left text-[10.5px] font-semibold text-[var(--fin-text)] hover:bg-[var(--fin-surface-2)]"
-                >
-                  <span className="truncate">{group.label}</span>
-                  <span className="flex shrink-0 items-center gap-1 text-[10px] text-[var(--fin-text-muted)]">
+              <div key={groupId} className="rounded-md border border-[var(--fin-border)]/70">
+                <button type="button" onClick={() => toggleGroup(groupId)} className="flex w-full items-center justify-between px-2 py-1 text-left text-[10px] font-semibold text-[var(--fin-text)] hover:bg-[var(--fin-surface-2)]">
+                  <span className="truncate">{GOAL_GROUP_LABELS[groupId]}</span>
+                  <span className="flex shrink-0 items-center gap-0.5 text-[9.5px] text-[var(--fin-text-muted)]">
                     {items.length}
                     {expanded ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
                   </span>
                 </button>
-                {expanded && <ul className="space-y-0.5 px-1 pb-1.5">{items.map(renderScenarioButton)}</ul>}
+                {expanded && <ul className="space-y-0.5 px-1 pb-1">{items.map(renderRow)}</ul>}
               </div>
             );
           })
         ) : (
-          PILLARS.map((pillar) => {
-            const items = filtered.filter((s) => s.pillar === pillar.id);
+          PILLARS.map((p) => {
+            const items = visibleScenarios.filter((s) => s.pillar === p.id);
             if (items.length === 0) return null;
             return (
-              <div key={pillar.id}>
-                <div className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--fin-text-muted)]">
-                  {pillar.label} ({items.length})
-                </div>
-                <ul className="space-y-0.5">{items.map(renderScenarioButton)}</ul>
+              <div key={p.id}>
+                <div className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--fin-text-muted)]">{p.label} ({items.length})</div>
+                <ul className="space-y-0.5">{items.map(renderRow)}</ul>
               </div>
             );
           })
         )}
       </div>
+
+      {!isGlobal && (
+        <div className="border-t border-[var(--fin-border)] p-2">
+          <button type="button" onClick={onSwitchToGlobal} className="flex w-full items-center justify-center gap-1.5 rounded-md border border-indigo-500/40 bg-indigo-500/10 px-2 py-1.5 text-[10.5px] font-medium text-indigo-400 hover:bg-indigo-500/20">
+            <Globe className="h-3.5 w-3.5" /> All 60 schemas → Global Standards
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

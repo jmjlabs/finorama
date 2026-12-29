@@ -9,11 +9,14 @@ export const GLOBAL_ISO20022: RailDefinition = {
   operator: 'ISO TC 68 / Generic Clearing',
   settlementModel: 'Unconstrained Baseline XSD',
   rulebookVersion: 'ISO 20022 SR2026',
+  speedBadge: 'Baseline',
+  syntaxBadge: 'ISO 20022 XML',
   supportedArchetypes: [
     'INSTANT_PUSH', 'BATCH_ACH', 'HIGH_VALUE_RTGS', 'CROSS_BORDER_WIRE',
     'REQUEST_TO_PAY', 'DIRECT_DEBIT', 'POST_PAYMENT_EXCEPTION',
     'CROSS_RAIL_BRIDGE', 'TREASURY_EBAM_REG',
   ],
+  supportedScenarioNumbers: [1, 2, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 25, 26, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60],
   accountIdLabel: 'IBAN / Account ID',
   featuresBrought: [
     { badge: 'Raw XSD', title: 'Unconstrained Baseline', explanation: 'Shows native ISO 20022 tags with no regional scheme locks.' },
@@ -33,7 +36,10 @@ export const GLOBAL_SWIFT_CBPR: RailDefinition = {
   operator: 'Swift FINplus',
   settlementModel: 'Correspondent Nostro/Vostro & gpi Tracking',
   rulebookVersion: 'CBPR+ SR2026 (Hybrid Addresses)',
+  speedBadge: 'gpi Tracked',
+  syntaxBadge: 'CBPR+ / MT103',
   supportedArchetypes: ['CROSS_BORDER_WIRE', 'HIGH_VALUE_RTGS', 'POST_PAYMENT_EXCEPTION', 'TREASURY_EBAM_REG'],
+  supportedScenarioNumbers: [3, 4, 9, 10, 12, 17, 21, 22, 23, 24, 46, 57, 60],
   accountIdLabel: 'BIC + IBAN / Account',
   alternateFormats: [
     { label: 'CBPR+ pacs.008 XML', remap: {} },
@@ -65,7 +71,10 @@ export const GLOBAL_CARD_8583: RailDefinition = {
   operator: 'Visa / Mastercard / EMVCo',
   settlementModel: 'Dual-Message Auth (0100) + Batch Clearing (0220)',
   rulebookVersion: 'ISO 8583:1987/1993 + ISO 20022 Card',
+  speedBadge: '~200ms Bitmap',
+  syntaxBadge: 'ISO 8583',
   supportedArchetypes: ['CARD_POS_ATM', 'CROSS_RAIL_BRIDGE'],
+  supportedScenarioNumbers: [27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44],
   accountIdLabel: 'PAN / Network Token',
   featuresBrought: [
     { badge: 'Bitmap Engine', title: '64/128-Bit DE Matrix', explanation: 'DE > 64 flips Bit 1 to 1, doubling header bitmap to 32 hex chars.' },

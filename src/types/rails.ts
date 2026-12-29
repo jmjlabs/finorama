@@ -58,7 +58,11 @@ export interface RailDefinition {
   operator: string;
   settlementModel: string;
   rulebookVersion: string;
+  speedBadge: string;
+  syntaxBadge: string;
   supportedArchetypes: FlowArchetype[];
+  supportedScenarioNumbers: number[];
+  scenarioTitleOverrides?: Record<number, string>;
   defaultCurrency?: string;
   accountIdLabel?: string;
   csmActorOverride?: {
