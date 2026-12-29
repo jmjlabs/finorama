@@ -1,13 +1,17 @@
-import { AlertTriangle, Ban } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ArrowRight, Ban } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { RailFieldPatch } from '../types/rails';
 import type { LineageStatus, MessageSchemaDef, TransactionHop } from '../types/simulator';
+import type { ReadingDepth } from './ControlDeck';
 
 export type ExplorerTab = 'active' | 'all' | 'changed';
 
 interface FieldExplorerPaneProps {
   schema: MessageSchemaDef;
   hop: TransactionHop;
+  hopIndex: number;
+  hopCount: number;
+  readingDepth: ReadingDepth;
   activeTab: ExplorerTab;
   userToggledOptionalIds: Set<string>;
   disabledOptionalIds: Set<string>;
@@ -15,6 +19,8 @@ interface FieldExplorerPaneProps {
   highlightedFieldId?: string;
   patchesByField?: Map<string, RailFieldPatch>;
   forbiddenIds?: Set<string>;
+  onStep: (delta: number) => void;
+  onChangeReadingDepth: (depth: ReadingDepth) => void;
   onChangeTab: (tab: ExplorerTab) => void;
   onHighlightField: (fieldId?: string) => void;
   onToggleOptional: (fieldId: string, currentlyActive: boolean) => void;
@@ -31,6 +37,9 @@ const LINEAGE_COLORS: Record<LineageStatus, string> = {
 export function FieldExplorerPane({
   schema,
   hop,
+  hopIndex,
+  hopCount,
+  readingDepth,
   activeTab,
   userToggledOptionalIds,
   disabledOptionalIds,
@@ -38,6 +47,8 @@ export function FieldExplorerPane({
   highlightedFieldId,
   patchesByField,
   forbiddenIds,
+  onStep,
+  onChangeReadingDepth,
   onChangeTab,
   onHighlightField,
   onToggleOptional,
@@ -45,6 +56,7 @@ export function FieldExplorerPane({
 }: FieldExplorerPaneProps) {
   const overrideMap = new Map(hop.fieldOverrides.map((ov) => [ov.fieldId, ov]));
   const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
+  const isSimple = readingDepth === 'simple';
 
   useEffect(() => {
     if (!highlightedFieldId) return;
@@ -58,23 +70,72 @@ export function FieldExplorerPane({
     return defaultActive || ov?.forceActive === true || userToggledOptionalIds.has(fieldId);
   };
 
-  const fields = schema.fields.filter((f) => {
-    const mandatory = f.cardinality === '1..1' || f.cardinality === '1..n';
-    const active = isFieldActive(f.id, f.defaultActive, mandatory);
-    if (activeTab === 'active') return active;
-    if (activeTab === 'changed') return overrideMap.has(f.id) || patchesByField?.has(f.id);
-    return true;
-  });
+  const fields = (() => {
+    if (isSimple) {
+      const activeList = schema.fields.filter((f) => {
+        const mandatory = f.cardinality === '1..1' || f.cardinality === '1..n';
+        return isFieldActive(f.id, f.defaultActive, mandatory);
+      });
+      const prioritized = [
+        ...activeList.filter((f) => overrideMap.has(f.id)),
+        ...activeList.filter((f) => !overrideMap.has(f.id)),
+      ];
+      return prioritized.slice(0, 7);
+    }
+    return schema.fields.filter((f) => {
+      const mandatory = f.cardinality === '1..1' || f.cardinality === '1..n';
+      const active = isFieldActive(f.id, f.defaultActive, mandatory);
+      if (activeTab === 'active') return active;
+      if (activeTab === 'changed') return overrideMap.has(f.id) || patchesByField?.has(f.id);
+      return true;
+    });
+  })();
+
+  const hiddenCount = Math.max(0, schema.fields.length - fields.length);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col border-r border-[var(--fin-border)] bg-[var(--fin-surface)]">
-      <div className="border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-3 py-2">
+      {/* Guided Story Card */}
+      <div className="border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="truncate text-xs font-semibold text-[var(--fin-text)]">{hop.headline}</h2>
-          <span className="shrink-0 rounded bg-[var(--fin-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--fin-text-muted)]">{schema.shortCode}</span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-indigo-400">
+                Step {hopIndex + 1} of {hopCount}
+              </span>
+              <h2 className="truncate text-xs font-semibold text-[var(--fin-text)]">{hop.headline}</h2>
+            </div>
+          </div>
+          {!isSimple && (
+            <span className="shrink-0 rounded bg-[var(--fin-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--fin-text-muted)]">
+              {schema.shortCode}
+            </span>
+          )}
         </div>
         <p className="mt-1 text-[11px] leading-relaxed text-[var(--fin-text-muted)]">{hop.plainStory}</p>
-        {hop.strippedFromPrevious && hop.strippedFromPrevious.length > 0 && (
+
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onStep(-1)}
+            disabled={hopIndex <= 0}
+            className="inline-flex items-center gap-1 rounded border border-[var(--fin-border)] bg-[var(--fin-surface)] px-2 py-1 text-[10.5px] font-medium text-[var(--fin-text)] disabled:opacity-40"
+          >
+            <ArrowLeft className="h-3 w-3" /> Prev
+          </button>
+          <span className="font-mono text-[10px] text-[var(--fin-text-muted)]">{hop.elapsedTime}</span>
+          <button
+            type="button"
+            onClick={() => onStep(1)}
+            disabled={hopIndex >= hopCount - 1}
+            className="inline-flex items-center gap-1 rounded bg-indigo-500 px-3 py-1 text-[10.5px] font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-40"
+          >
+            {hopIndex >= hopCount - 1 ? 'Done' : 'Next Hop'}
+            {hopIndex < hopCount - 1 && <ArrowRight className="h-3 w-3" />}
+          </button>
+        </div>
+
+        {!isSimple && hop.strippedFromPrevious && hop.strippedFromPrevious.length > 0 && (
           <div className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-[10.5px] text-amber-300">
             <div className="flex items-center gap-1 font-semibold"><AlertTriangle className="h-3 w-3" /> Stripped at Trust Boundary</div>
             {hop.strippedFromPrevious.map((s) => (
@@ -86,13 +147,22 @@ export function FieldExplorerPane({
         )}
       </div>
 
-      <div className="flex items-center gap-1 border-b border-[var(--fin-border)] px-3 py-1.5">
-        {([['active', 'Active in Payload'], ['all', 'All Available Schema Fields'], ['changed', 'Changed at This Hop']] as const).map(([id, label]) => (
-          <button key={id} type="button" onClick={() => onChangeTab(id)} className={`rounded px-2 py-1 text-[11px] font-medium transition ${activeTab === id ? 'bg-indigo-500/20 text-indigo-400' : 'text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
-            {label}
+      {!isSimple ? (
+        <div className="flex items-center gap-1 border-b border-[var(--fin-border)] px-3 py-1.5">
+          {([['active', 'Active in Payload'], ['all', 'All Available Schema Fields'], ['changed', 'Changed at This Hop']] as const).map(([id, label]) => (
+            <button key={id} type="button" onClick={() => onChangeTab(id)} className={`rounded px-2 py-1 text-[11px] font-medium transition ${activeTab === id ? 'bg-indigo-500/20 text-indigo-400' : 'text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="flex items-center justify-between border-b border-[var(--fin-border)] px-3 py-1.5 text-[10.5px]">
+          <span className="font-semibold text-[var(--fin-text-muted)]">Key Details in This Step ({fields.length})</span>
+          <button type="button" onClick={() => onChangeReadingDepth('technical')} className="font-medium text-indigo-400 hover:underline">
+            Show all {schema.fields.length} technical fields
           </button>
-        ))}
-      </div>
+        </div>
+      )}
 
       <div className="flex-1 overflow-y-auto p-2">
         <ul className="space-y-1.5">
@@ -113,10 +183,8 @@ export function FieldExplorerPane({
                 onMouseLeave={() => onHighlightField(undefined)}
                 onClick={() => onHighlightField(field.id)}
                 className={`rounded-md border p-2 text-xs transition ${
-                  forbidden
-                    ? 'border-rose-500/30 bg-rose-500/5 opacity-60'
-                    : isHighlighted
-                    ? 'border-indigo-500/70 bg-indigo-500/15'
+                  forbidden ? 'border-rose-500/30 bg-rose-500/5 opacity-60'
+                    : isHighlighted ? 'border-indigo-500/70 bg-indigo-500/15'
                     : 'border-[var(--fin-border)] bg-[var(--fin-bg)]/60 hover:border-indigo-500/40'
                 }`}
               >
@@ -124,43 +192,45 @@ export function FieldExplorerPane({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className={`font-semibold ${forbidden ? 'line-through text-[var(--fin-text-muted)]' : 'text-[var(--fin-text)]'}`}>{field.label}</span>
-                      <span className="rounded bg-[var(--fin-surface-2)] px-1 py-0.5 font-mono text-[9px] text-[var(--fin-text-muted)]">
-                        {forbidden ? 'FORBIDDEN_BY_RAIL' : field.cardinality}
-                      </span>
-                      {patch?.schemeCodeLabel && (
-                        <span className="rounded bg-indigo-500/20 px-1 py-0.5 font-mono text-[9px] font-semibold text-indigo-400">
-                          {patch.schemeCodeLabel}
-                        </span>
-                      )}
-                      {ov?.lineage && (
-                        <span className={`rounded px-1 py-0.5 font-mono text-[9px] font-semibold ${LINEAGE_COLORS[ov.lineage]}`}>
-                          {ov.lineage}
-                        </span>
+                      {!isSimple && (
+                        <>
+                          <span className="rounded bg-[var(--fin-surface-2)] px-1 py-0.5 font-mono text-[9px] text-[var(--fin-text-muted)]">
+                            {forbidden ? 'FORBIDDEN_BY_RAIL' : field.cardinality}
+                          </span>
+                          {patch?.schemeCodeLabel && <span className="rounded bg-indigo-500/20 px-1 py-0.5 font-mono text-[9px] font-semibold text-indigo-400">{patch.schemeCodeLabel}</span>}
+                          {ov?.lineage && <span className={`rounded px-1 py-0.5 font-mono text-[9px] font-semibold ${LINEAGE_COLORS[ov.lineage]}`}>{ov.lineage}</span>}
+                        </>
                       )}
                     </div>
-                    <div className="mt-0.5 truncate font-mono text-[10px] text-[var(--fin-text-muted)]">{field.path}</div>
+                    {isSimple ? (
+                      <div className="mt-0.5 truncate font-mono text-[10.5px] font-medium text-indigo-400">{currentVal}</div>
+                    ) : (
+                      <div className="mt-0.5 truncate font-mono text-[10px] text-[var(--fin-text-muted)]">{field.path}</div>
+                    )}
                   </div>
-                  {forbidden ? (
-                    <Ban className="h-3.5 w-3.5 shrink-0 text-rose-400" />
-                  ) : !mandatory ? (
+                  {!isSimple && (forbidden ? <Ban className="h-3.5 w-3.5 shrink-0 text-rose-400" /> : !mandatory ? (
                     <button type="button" onClick={(e) => { e.stopPropagation(); onToggleOptional(field.id, active); }} className={`shrink-0 rounded px-2 py-0.5 text-[10px] font-semibold ${active ? 'bg-emerald-500/20 text-emerald-400' : 'bg-[var(--fin-surface-2)] text-[var(--fin-text-muted)]'}`}>
                       {active ? 'ON' : 'OFF'}
                     </button>
-                  ) : null}
+                  ) : null)}
                 </div>
 
-                <p className="mt-1 text-[10.5px] text-[var(--fin-text-muted)]">{field.plainMeaning}</p>
-                {patch?.railNote && <p className="mt-0.5 text-[10px] font-medium text-indigo-400">⛨ {patch.railNote}</p>}
-                {ov?.fromLabel && <p className="mt-0.5 text-[10px] text-sky-400">← From: {ov.fromLabel}</p>}
-                {ov?.transformationNote && <p className="mt-0.5 text-[10px] text-amber-400">↳ {ov.transformationNote}</p>}
-
-                {!mandatory && !forbidden && active && (
+                <p className="mt-1 text-[10.5px] text-[var(--fin-text-muted)]">{isSimple ? field.laymanAnalogy : field.plainMeaning}</p>
+                {!isSimple && patch?.railNote && <p className="mt-0.5 text-[10px] font-medium text-indigo-400">⛨ {patch.railNote}</p>}
+                {!isSimple && ov?.fromLabel && <p className="mt-0.5 text-[10px] text-sky-400">← From: {ov.fromLabel}</p>}
+                {!isSimple && ov?.transformationNote && <p className="mt-0.5 text-[10px] text-amber-400">↳ {ov.transformationNote}</p>}
+                {!isSimple && !mandatory && !forbidden && active && (
                   <input type="text" value={currentVal} onClick={(e) => e.stopPropagation()} onChange={(e) => onChangeCustomValue(field.id, e.target.value)} className="mt-1.5 w-full rounded border border-[var(--fin-border)] bg-[var(--fin-surface)] px-2 py-1 font-mono text-[10.5px] text-[var(--fin-text)] focus:border-indigo-500 focus:outline-none" />
                 )}
               </li>
             );
           })}
         </ul>
+        {isSimple && hiddenCount > 0 && (
+          <button type="button" onClick={() => onChangeReadingDepth('technical')} className="mt-2 w-full rounded-md border border-dashed border-[var(--fin-border)] py-1.5 text-[11px] font-medium text-indigo-400 hover:bg-indigo-500/5">
+            + Show all {schema.fields.length} technical fields &amp; optional toggles
+          </button>
+        )}
       </div>
     </section>
   );

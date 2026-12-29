@@ -61,9 +61,29 @@ Referenced by `AGENTS.md`. Governs automatic `Country -> Rail -> Message Format`
   - *Archetypes:* `INSTANT_PUSH`, `REQUEST_TO_PAY`, `CROSS_RAIL_BRIDGE` (Credit-on-UPI & QR ATM)
   - *Formats:* **`upi.reqpay.1.0`**, **`upi.resppay.1.0`**, **`upi.ack.1.0`** (NPCI Custom XML over HTTPS)
   - *Features & Message Deltas:* Complete format switch from ISO 20022 to `<upi:ReqPay>` / `<upi:RespPay>`; introduces Virtual Payment Address (`addr="alice@okhdfc"`), 11-char `IFSC` + Account resolution, `<Device>` fingerprint tags, `<Creds>` encrypted MPIN block, and `<Txn type="PAY|COLLECT">`.
+- [x] **`IN_NPCI_IMPS`** | **NPCI Immediate Payment Service (IMPS)**
+  - *Archetypes:* `INSTANT_PUSH`, `POST_PAYMENT_EXCEPTION`
+  - *Operator & Settlement:* NPCI · 24x7x365 instant P2A (IFSC + Account) / P2P (Mobile + MMID) transfer with scheduled RBI net settlement
+  - *Formats:* **`imps.reqpay.1.0`**, **`imps.resppay.1.0`**, **`imps.reqchktxn.1.0`** (NPCI Common-Code XML) + alternate toggle **`Legacy IMPS ISO 8583 (Pre-July 2023 Sunset)`** (`iso8583.0200`/`0210`)
+  - *Features & Message Deltas:* Supports `MMID`/`NBIN`/`RRN` routing and `VR` Verification Request auto-retry on 30s timeout; omits ISO 20022 `head.001` BAH.
+- [x] **`IN_RBI_NEFT`** | **RBI National Electronic Funds Transfer (NEFT)**
+  - *Archetypes:* `INSTANT_PUSH`, `BATCH_ACH`, `POST_PAYMENT_EXCEPTION`, `HIGH_VALUE_RTGS`
+  - *Operator & Settlement:* Reserve Bank of India (SFMS) · 24x7x365 half-hourly Deferred Net Settlement (48 batches/day, no minimum amount, ₹0 online retail fee)
+  - *Formats:* **`sfms.ifn298.n06`**, **`sfms.ifn298.n02`**, **`sfms.ifn298.n04`**, **`sfms.ifn298.n07`**, **`sfms.ifn298.n10`** (`SWIFT_MT` / SFMS `{A:...}{4:... -}` block tags)
+  - *Features & Message Deltas:* `transformFlow` remaps transfers to `N06` outward -> `N02` inward credit list -> `N04` 30-min DNS settlement -> `N10` positive confirmation (or `N07` return within B+2 hours).
+- [x] **`IN_NPCI_NACH`** | **NPCI NACH (Bulk Credit & E-Mandate Debit)**
+  - *Archetypes:* `BATCH_ACH`, `DIRECT_DEBIT`
+  - *Operator & Settlement:* NPCI · Scheduled bulk corporate salary/dividend credits & recurring EMI/SIP/utility pull debits
+  - *Formats:* `pacs.008`, `pain.009`/`010`/`012`, `pacs.003` (`INR`)
+  - *Features & Message Deltas:* Promotes 20-char `UMRN` (Unique Mandate Reference Number) & `SeqTp` on `pacs.003.001.08`.
+- [x] **`IN_NPCI_RUPAY_NFS`** | **NPCI RuPay Card & National Financial Switch (NFS ATM)**
+  - *Archetypes:* `CARD_POS_ATM`
+  - *Operator & Settlement:* NPCI RuPay / NFS · Domestic `ISO 8583` POS/e-comm & interbank ATM switching
+  - *Formats:* `iso8583.0100`, `iso8583.0200` (`INR`, `DE 49 = 356`, `DE 55` `qSPARC` EMV)
+  - *Features & Message Deltas:* Locks `DE 49 = 356` (INR) and promotes `DE 55` `qSPARC` EMV/NCMC wallet tags.
 - [x] **`IN_RBI_RTGS`** | **RBI Real Time Gross Settlement (India RTGS)**
-  - *Archetypes:* `HIGH_VALUE_RTGS`
-  - *Formats:* RBI ISO 20022 `pacs.008`, `pacs.009`, `pacs.002`, `camt.054` (`INR`, `IFSC` member IDs, minimum high-value floor note)
+  - *Archetypes:* `HIGH_VALUE_RTGS`, `INSTANT_PUSH`
+  - *Formats:* RBI ISO 20022 `pacs.008`, `pacs.009`, `pacs.002`, `camt.054` (`INR`, `IFSC` member IDs, minimum ₹2,00,000 high-value floor note)
 
 ## 5. United Kingdom (`country: 'GB'`)
 - [x] **`GB_BOE_CHAPS`** | **Bank of England CHAPS (High-Value RTGS)**

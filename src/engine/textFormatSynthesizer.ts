@@ -112,6 +112,7 @@ export function synthesizeSwiftMtPayload(
 
   const fromBic = (hop.fromBic || inputs.senderBic || 'NWBKGB2LXXX').padEnd(11, 'X').slice(0, 11);
   const toBic = (hop.toBic || inputs.receiverBic || 'CITIUS33XXX').padEnd(11, 'X').slice(0, 11);
+  const isSfms = schema.formatId.startsWith('sfms.');
   const mtCode = schema.rootTagOrMti.replace(/^MT/i, '').slice(0, 3) || '103';
 
   const lines: Array<{ lineNumber: number; text: string; fieldId?: string }> = [];
@@ -119,10 +120,15 @@ export function synthesizeSwiftMtPayload(
     lines.push({ lineNumber: lines.length + 1, text, ...(fieldId ? { fieldId } : {}) });
   };
 
-  push(`{1:F01${fromBic}AXXX0000000000}`);
-  push(`{2:I${mtCode}${toBic}XXXXN}`);
-  push(`{3:{121:${inputs.uetr || '97ed4827-7b6f-4491-a06f-b548d5a7512d'}}}`);
-  push('{4:');
+  if (isSfms) {
+    push(`{A:F01${fromBic}298${mtCode}${toBic}}`);
+    push('{4:');
+  } else {
+    push(`{1:F01${fromBic}AXXX0000000000}`);
+    push(`{2:I${mtCode}${toBic}XXXXN}`);
+    push(`{3:{121:${inputs.uetr || '97ed4827-7b6f-4491-a06f-b548d5a7512d'}}}`);
+    push('{4:');
+  }
 
   for (const field of active) {
     const tag = field.path.replace(/^:/, '').replace(/:$/, '');

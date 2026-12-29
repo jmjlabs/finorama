@@ -3,7 +3,7 @@ import { BR_RAILS } from './br/br_pix';
 import { EU_RAILS } from './eu';
 import { GB_RAILS } from './gb/gb_chaps_fps';
 import { GLOBAL_RAILS } from './global/globalRails';
-import { IN_RAILS } from './in/in_upi_rtgs';
+import { IN_RAILS } from './in';
 import { US_RAILS } from './us/usRails';
 
 export { COUNTRIES, COUNTRY_BY_CODE } from './countries';

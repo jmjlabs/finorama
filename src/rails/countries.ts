@@ -63,9 +63,12 @@ export const COUNTRIES: CountryProfile[] = [
     sampleSender: { name: 'Aarav Sharma', account: 'aarav@okhdfc', bic: 'HDFC0000123' },
     sampleReceiver: { name: 'Priya Nair', account: 'priya@okicici', bic: 'ICIC0000456' },
     defaultRailByArchetype: {
-      INSTANT_PUSH: ['IN_NPCI_UPI'],
+      INSTANT_PUSH: ['IN_NPCI_UPI', 'IN_NPCI_IMPS', 'IN_RBI_NEFT', 'IN_RBI_RTGS'],
       REQUEST_TO_PAY: ['IN_NPCI_UPI'],
-      HIGH_VALUE_RTGS: ['IN_RBI_RTGS'],
+      BATCH_ACH: ['IN_NPCI_NACH', 'IN_RBI_NEFT'],
+      DIRECT_DEBIT: ['IN_NPCI_NACH'],
+      HIGH_VALUE_RTGS: ['IN_RBI_RTGS', 'IN_RBI_NEFT'],
+      CARD_POS_ATM: ['IN_NPCI_RUPAY_NFS', 'GLOBAL_CARD_8583'],
     },
   },
   {

@@ -1,21 +1,28 @@
-import { Check, Link2, Moon, RotateCcw, Sun } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, Link2, Menu, Moon, RotateCcw, SlidersHorizontal, Sun } from 'lucide-react';
 import { useState } from 'react';
 import type { ResolutionKind } from '../engine/railResolver';
 import { COUNTRIES } from '../rails';
+import { getRailMeta } from '../rails/railMeta';
 import type { CountryCode, RailDefinition } from '../types/rails';
 import type { ScenarioDefinition, TransactionInputs } from '../types/simulator';
+
+export type ReadingDepth = 'simple' | 'technical';
 
 interface ControlDeckProps {
   scenario: ScenarioDefinition;
   inputs: TransactionInputs;
   options: Record<string, string>;
+  inputsEdited: boolean;
   theme: 'dark' | 'light';
+  readingDepth: ReadingDepth;
   countryCode: CountryCode;
   validRails: RailDefinition[];
   activeRail: RailDefinition;
   altFormatLabel?: string;
   resolutionKind: ResolutionKind;
   resolutionNote?: string;
+  onToggleDrawer: () => void;
+  onChangeReadingDepth: (depth: ReadingDepth) => void;
   onChangeCountry: (code: CountryCode) => void;
   onChangeRail: (railId: string) => void;
   onChangeAltFormat: (label?: string) => void;
@@ -29,13 +36,17 @@ export function ControlDeck({
   scenario,
   inputs,
   options,
+  inputsEdited,
   theme,
+  readingDepth,
   countryCode,
   validRails,
   activeRail,
   altFormatLabel,
   resolutionKind,
   resolutionNote,
+  onToggleDrawer,
+  onChangeReadingDepth,
   onChangeCountry,
   onChangeRail,
   onChangeAltFormat,
@@ -44,7 +55,13 @@ export function ControlDeck({
   onChangeOption,
   onReset,
 }: ControlDeckProps) {
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const nonDefaultOpts = scenario.controls.filter(
+    (c) => (options[c.id] ?? c.defaultValue) !== c.defaultValue
+  ).length;
+  const activeWhatIfCount = nonDefaultOpts + (inputsEdited ? 1 : 0);
 
   const handleCopyLink = async () => {
     await navigator.clipboard?.writeText(window.location.href).catch(() => {});
@@ -53,75 +70,25 @@ export function ControlDeck({
   };
 
   return (
-    <header className="flex flex-col gap-2 border-b border-[var(--fin-border)] bg-[var(--fin-surface)] px-4 py-2">
+    <header className="border-b border-[var(--fin-border)] bg-[var(--fin-surface)] px-4 py-2">
+      {/* Row 1 — Clean Primary Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-400">
-              Pillar {scenario.pillar}
-            </span>
-            <h1 className="truncate text-sm font-semibold text-[var(--fin-text)]">
-              #{String(scenario.number).padStart(2, '0')} — {scenario.title}
-            </h1>
-          </div>
-          <p className="truncate text-[11px] text-[var(--fin-text-muted)]">{scenario.ahaConcept}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {scenario.controls.map((control) => {
-            const val = options[control.id] ?? control.defaultValue;
-            if (control.type === 'toggle') {
-              const active = val === 'true';
-              return (
-                <button
-                  key={control.id}
-                  type="button"
-                  onClick={() => onChangeOption(control.id, active ? 'false' : 'true')}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
-                    active
-                      ? 'border-amber-500/60 bg-amber-500/15 text-amber-400'
-                      : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'
-                  }`}
-                >
-                  {control.label}: {active ? 'ON' : 'OFF'}
-                </button>
-              );
-            }
-            return (
-              <select
-                key={control.id}
-                value={val}
-                onChange={(e) => onChangeOption(control.id, e.target.value)}
-                aria-label={control.label}
-                className="rounded-md border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2 py-1 text-[11px] font-medium text-[var(--fin-text)] focus:border-indigo-500 focus:outline-none"
-              >
-                {control.options?.map((opt) => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            );
-          })}
-
-          <button type="button" onClick={onReset} className="inline-flex items-center gap-1 rounded-md border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-1 text-[11px] text-[var(--fin-text)]">
-            <RotateCcw className="h-3 w-3" /> Reset
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleDrawer}
+            className="inline-flex max-w-[260px] items-center gap-1.5 rounded-md border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2.5 py-1 text-xs font-semibold text-[var(--fin-text)] hover:border-indigo-500/60"
+            title="Switch scenario"
+          >
+            <Menu className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+            <span className="truncate">#{String(scenario.number).padStart(2, '0')} {scenario.title}</span>
           </button>
-          <button type="button" onClick={handleCopyLink} className="inline-flex items-center gap-1 rounded-md border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-1 text-[11px] text-[var(--fin-text)]">
-            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Link2 className="h-3 w-3" />}
-            {copied ? 'Copied' : 'Share Link'}
-          </button>
-          <button type="button" onClick={onToggleTheme} className="rounded-md border border-[var(--fin-border)] bg-[var(--fin-surface-2)] p-1.5 text-[var(--fin-text)]" aria-label="Toggle theme">
-            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          </button>
-        </div>
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <div className="flex flex-wrap items-center gap-1.5">
           <select
             value={countryCode}
             onChange={(e) => onChangeCountry(e.target.value as CountryCode)}
             aria-label="Country / Region"
-            className="rounded-md border border-indigo-500/40 bg-[var(--fin-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--fin-text)] focus:border-indigo-500 focus:outline-none"
+            className="rounded-md border border-indigo-500/40 bg-[var(--fin-bg)] px-2 py-1 text-[11px] font-semibold text-[var(--fin-text)] focus:border-indigo-500 focus:outline-none"
           >
             {COUNTRIES.map((c) => (
               <option key={c.code} value={c.code}>{c.flagEmoji} {c.name}</option>
@@ -131,35 +98,23 @@ export function ControlDeck({
           <div className="flex flex-wrap items-center gap-1">
             {validRails.map((rail) => {
               const selected = rail.railId === activeRail.railId;
+              const meta = getRailMeta(rail.railId, rail.shortLabel);
               return (
                 <button
                   key={rail.railId}
                   type="button"
                   onClick={() => onChangeRail(rail.railId)}
-                  className={`rounded-full border px-2 py-0.5 text-[10.5px] font-medium transition ${
+                  className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition ${
                     selected
                       ? 'border-indigo-500 bg-indigo-500 text-white'
                       : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'
                   }`}
                 >
-                  {rail.shortLabel}
+                  {meta.pillBadge}
                 </button>
               );
             })}
           </div>
-
-          {activeRail.alternateFormats && activeRail.alternateFormats.length > 0 && (
-            <select
-              value={altFormatLabel ?? activeRail.alternateFormats[0].label}
-              onChange={(e) => onChangeAltFormat(e.target.value)}
-              aria-label="Active Format"
-              className="rounded-md border border-amber-500/40 bg-[var(--fin-bg)] px-2 py-0.5 text-[10.5px] font-medium text-amber-400 focus:outline-none"
-            >
-              {activeRail.alternateFormats.map((fmt) => (
-                <option key={fmt.label} value={fmt.label}>{fmt.label}</option>
-              ))}
-            </select>
-          )}
 
           {resolutionNote && (resolutionKind === 'GLOBAL_DOMAIN_WITH_COUNTRY_CONTEXT' || resolutionKind === 'FALLBACK_GLOBAL_ISO') && (
             <span
@@ -174,25 +129,96 @@ export function ControlDeck({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1 text-[var(--fin-text-muted)]">
-            Sender
-            <input type="text" value={inputs.senderName} onChange={(e) => onChangeInput('senderName', e.target.value)} className="w-24 rounded border border-[var(--fin-border)] bg-[var(--fin-bg)] px-1.5 py-0.5 text-[var(--fin-text)]" />
-          </label>
-          <label className="flex items-center gap-1 text-[var(--fin-text-muted)]">
-            Receiver
-            <input type="text" value={inputs.receiverName} onChange={(e) => onChangeInput('receiverName', e.target.value)} className="w-24 rounded border border-[var(--fin-border)] bg-[var(--fin-bg)] px-1.5 py-0.5 text-[var(--fin-text)]" />
-          </label>
-          <label className="flex items-center gap-1 text-[var(--fin-text-muted)]">
-            Amt
-            <input type="number" min="1" step="0.5" value={inputs.amount} onChange={(e) => onChangeInput('amount', Math.max(0.01, Number(e.target.value) || 0))} className="w-20 rounded border border-[var(--fin-border)] bg-[var(--fin-bg)] px-1.5 py-0.5 font-mono text-[var(--fin-text)]" />
-          </label>
-          <label className="flex items-center gap-1 text-[var(--fin-text-muted)]">
-            CCY
-            <input type="text" maxLength={3} value={inputs.currency} onChange={(e) => onChangeInput('currency', e.target.value.toUpperCase())} className="w-11 rounded border border-[var(--fin-border)] bg-[var(--fin-bg)] px-1 py-0.5 font-mono text-[var(--fin-text)]" />
-          </label>
+        <div className="flex items-center gap-1.5">
+          <div className="flex rounded-md border border-[var(--fin-border)] bg-[var(--fin-bg)] p-0.5 text-[10.5px]">
+            <button
+              type="button"
+              onClick={() => onChangeReadingDepth('simple')}
+              className={`rounded px-2 py-0.5 font-medium transition ${readingDepth === 'simple' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}
+            >
+              Simple Story
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeReadingDepth('technical')}
+              className={`rounded px-2 py-0.5 font-medium transition ${readingDepth === 'technical' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}
+            >
+              Full Technical
+            </button>
+          </div>
+
+          <button type="button" onClick={onToggleTheme} className="rounded-md border border-[var(--fin-border)] bg-[var(--fin-surface-2)] p-1.5 text-[var(--fin-text)]" aria-label="Toggle theme">
+            {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          </button>
         </div>
       </div>
+
+      {/* Row 2 — Collapsible Customize Drawer (Closed by Default) */}
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setDrawerOpen((o) => !o)}
+          className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]"
+        >
+          <SlidersHorizontal className="h-3 w-3" />
+          Customize Amount, Parties &amp; What-If Faults
+          {activeWhatIfCount > 0 && (
+            <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-400">
+              {activeWhatIfCount} What-If Active
+            </span>
+          )}
+          {drawerOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+        </button>
+
+        <div className="flex items-center gap-1.5">
+          {activeRail.alternateFormats && activeRail.alternateFormats.length > 0 && (
+            <select
+              value={altFormatLabel ?? activeRail.alternateFormats[0].label}
+              onChange={(e) => onChangeAltFormat(e.target.value)}
+              aria-label="Active Format"
+              className="rounded border border-amber-500/40 bg-[var(--fin-bg)] px-2 py-0.5 text-[10px] font-medium text-amber-400 focus:outline-none"
+            >
+              {activeRail.alternateFormats.map((fmt) => (
+                <option key={fmt.label} value={fmt.label}>{fmt.label}</option>
+              ))}
+            </select>
+          )}
+          <button type="button" onClick={onReset} className="inline-flex items-center gap-1 rounded border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-0.5 text-[10.5px] text-[var(--fin-text)]">
+            <RotateCcw className="h-3 w-3" /> Reset
+          </button>
+          <button type="button" onClick={handleCopyLink} className="inline-flex items-center gap-1 rounded border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-0.5 text-[10.5px] text-[var(--fin-text)]">
+            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Link2 className="h-3 w-3" />}
+            {copied ? 'Copied' : 'Share'}
+          </button>
+        </div>
+      </div>
+
+      {drawerOpen && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-[var(--fin-border)] bg-[var(--fin-bg)] p-2 text-[11px]">
+          {scenario.controls.map((control) => {
+            const val = options[control.id] ?? control.defaultValue;
+            return control.type === 'toggle' ? (
+              <button
+                key={control.id}
+                type="button"
+                onClick={() => onChangeOption(control.id, val === 'true' ? 'false' : 'true')}
+                className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium ${val === 'true' ? 'border-amber-500/60 bg-amber-500/15 text-amber-400' : 'border-[var(--fin-border)] text-[var(--fin-text-muted)]'}`}
+              >
+                {control.label}: {val === 'true' ? 'ON' : 'OFF'}
+              </button>
+            ) : (
+              <select key={control.id} value={val} onChange={(e) => onChangeOption(control.id, e.target.value)} aria-label={control.label} className="rounded border border-[var(--fin-border)] bg-[var(--fin-surface)] px-2 py-0.5 text-[10.5px] text-[var(--fin-text)]">
+                {control.options?.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+              </select>
+            );
+          })}
+          <label className="flex items-center gap-1 text-[var(--fin-text-muted)]">Sender <input type="text" value={inputs.senderName} onChange={(e) => onChangeInput('senderName', e.target.value)} className="w-24 rounded border border-[var(--fin-border)] bg-[var(--fin-surface)] px-1.5 py-0.5 text-[var(--fin-text)]" /></label>
+          <label className="flex items-center gap-1 text-[var(--fin-text-muted)]">Receiver <input type="text" value={inputs.receiverName} onChange={(e) => onChangeInput('receiverName', e.target.value)} className="w-24 rounded border border-[var(--fin-border)] bg-[var(--fin-surface)] px-1.5 py-0.5 text-[var(--fin-text)]" /></label>
+          <label className="flex items-center gap-1 text-[var(--fin-text-muted)]">Amt <input type="number" min="1" step="0.5" value={inputs.amount} onChange={(e) => onChangeInput('amount', Math.max(0.01, Number(e.target.value) || 0))} className="w-20 rounded border border-[var(--fin-border)] bg-[var(--fin-surface)] px-1.5 py-0.5 font-mono text-[var(--fin-text)]" /></label>
+          <label className="flex items-center gap-1 text-[var(--fin-text-muted)]">CCY <input type="text" maxLength={3} value={inputs.currency} onChange={(e) => onChangeInput('currency', e.target.value.toUpperCase())} className="w-11 rounded border border-[var(--fin-border)] bg-[var(--fin-surface)] px-1 py-0.5 font-mono text-[var(--fin-text)]" /></label>
+          <label className="flex items-center gap-1 text-[var(--fin-text-muted)]">Note <input type="text" value={inputs.remittanceNote} onChange={(e) => onChangeInput('remittanceNote', e.target.value)} className="w-36 rounded border border-[var(--fin-border)] bg-[var(--fin-surface)] px-1.5 py-0.5 text-[var(--fin-text)]" /></label>
+        </div>
+      )}
     </header>
   );
 }

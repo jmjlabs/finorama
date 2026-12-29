@@ -1,57 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
+import { getDefaultInputs, getDefaultOptions } from '../engine/appDefaults';
 import { synthesizeIso8583Payload } from '../engine/iso8583Synthesizer';
 import { synthesizeJsonPayload } from '../engine/jsonSynthesizer';
 import {
-  applyCountryAndRailToFlow,
-  autoResolveRail,
-  getEffectiveSchema,
-  getValidRailsForScenario,
-  inferScenarioArchetype,
-  isCompatibleManualArchetype,
+  applyCountryAndRailToFlow, autoResolveRail, getEffectiveSchema,
+  getValidRailsForScenario, inferScenarioArchetype, isCompatibleManualArchetype,
   type ManualRailSelection,
 } from '../engine/railResolver';
 import { synthesizeFixedTextPayload, synthesizeSwiftMtPayload } from '../engine/textFormatSynthesizer';
 import { decodeUrlState, encodeUrlState } from '../engine/urlState';
 import { synthesizeXmlPayload } from '../engine/xmlSynthesizer';
-import { COUNTRY_BY_CODE } from '../rails';
 import { SCENARIO_LIST } from '../scenarios';
 import { SCHEMA_REGISTRY } from '../schemas';
 import type { CountryCode } from '../types/rails';
 import type { TransactionHop, TransactionInputs } from '../types/simulator';
-import { ControlDeck } from './ControlDeck';
+import { ControlDeck, type ReadingDepth } from './ControlDeck';
 import { FieldExplorerPane, type ExplorerTab } from './FieldExplorerPane';
 import { HopScrubber } from './HopScrubber';
 import { NetworkStageSvg } from './NetworkStageSvg';
 import { RailIntelligenceBar } from './RailIntelligenceBar';
 import { ScenarioDrawer } from './ScenarioDrawer';
 import { WirePayloadPane } from './WirePayloadPane';
-
-function getDefaultInputs(slug: string, countryCode: CountryCode): TransactionInputs {
-  const s = SCENARIO_LIST.find((sc) => sc.slug === slug) ?? SCENARIO_LIST[0];
-  const profile = COUNTRY_BY_CODE[countryCode];
-  const useCountry = countryCode !== 'GLOBAL' && profile;
-  return {
-    senderName: useCountry ? profile.sampleSender.name : (s.defaultInputs.senderName ?? 'Maya Patel'),
-    senderAccount: useCountry ? profile.sampleSender.account : (s.defaultInputs.senderAccount ?? 'GB29NWBK60161331926819'),
-    senderBic: useCountry ? profile.sampleSender.bic : (s.defaultInputs.senderBic ?? 'NWBKGB2LXXX'),
-    receiverName: useCountry ? profile.sampleReceiver.name : (s.defaultInputs.receiverName ?? 'Alex Chen'),
-    receiverAccount: useCountry ? profile.sampleReceiver.account : (s.defaultInputs.receiverAccount ?? 'GB82WEST12345698765432'),
-    receiverBic: useCountry ? profile.sampleReceiver.bic : (s.defaultInputs.receiverBic ?? 'BARCGB22XXX'),
-    amount: s.defaultInputs.amount ?? 250,
-    currency: useCountry ? profile.defaultCurrency : (s.defaultInputs.currency ?? 'GBP'),
-    targetCurrency: s.defaultInputs.targetCurrency ?? 'USD',
-    fxRate: s.defaultInputs.fxRate ?? 1,
-    remittanceNote: s.defaultInputs.remittanceNote ?? 'Invoice #9042',
-    executionDate: s.defaultInputs.executionDate ?? '2026-12-29',
-    uetr: s.defaultInputs.uetr ?? '97ed4827-7b6f-4491-a06f-b548d5a7512d',
-    endToEndId: s.defaultInputs.endToEndId ?? 'E2E-INV-9042',
-  };
-}
-
-function getDefaultOptions(slug: string): Record<string, string> {
-  const s = SCENARIO_LIST.find((sc) => sc.slug === slug) ?? SCENARIO_LIST[0];
-  return Object.fromEntries(s.controls.map((c) => [c.id, c.defaultValue]));
-}
 
 export function AppShell() {
   const fallbackSlug = SCENARIO_LIST[0].slug;
@@ -60,6 +29,7 @@ export function AppShell() {
 
   const [drawerOpen, setDrawerOpen] = useState(true);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [readingDepth, setReadingDepth] = useState<ReadingDepth>('simple');
   const [slug, setSlug] = useState(initialUrl.slug);
   const [countryCode, setCountryCode] = useState<CountryCode>(initialCountry);
   const [explicitUrlRailId, setExplicitUrlRailId] = useState<string | undefined>(initialUrl.rail);
@@ -68,10 +38,7 @@ export function AppShell() {
   const [hopIndex, setHopIndex] = useState(initialUrl.hop);
   const [inputs, setInputs] = useState<TransactionInputs>(() => getDefaultInputs(initialUrl.slug, initialCountry));
   const [inputsEdited, setInputsEdited] = useState(false);
-  const [options, setOptions] = useState<Record<string, string>>(() => ({
-    ...getDefaultOptions(initialUrl.slug),
-    ...initialUrl.opts,
-  }));
+  const [options, setOptions] = useState<Record<string, string>>(() => ({ ...getDefaultOptions(initialUrl.slug), ...initialUrl.opts }));
   const [activeTab, setActiveTab] = useState<ExplorerTab>('active');
   const [highlightedFieldId, setHighlightedFieldId] = useState<string | undefined>();
   const [userOptionals, setUserOptionals] = useState<Set<string>>(() => new Set(initialUrl.fields));
@@ -153,21 +120,13 @@ export function AppShell() {
     const nextSc = SCENARIO_LIST.find((s) => s.slug === nextSlug) ?? SCENARIO_LIST[0];
     const nextArch = inferScenarioArchetype(nextSc);
     setExplicitUrlRailId(undefined);
-    if (
-      resetManual ||
-      (manualRailSelection &&
-        (manualRailSelection.country !== countryCode ||
-          !isCompatibleManualArchetype(manualRailSelection.archetype, nextArch)))
-    ) {
+    if (resetManual || (manualRailSelection && (manualRailSelection.country !== countryCode || !isCompatibleManualArchetype(manualRailSelection.archetype, nextArch)))) {
       setManualRailSelection(null);
     }
     setSlug(nextSlug);
     setHopIndex(0);
     setAltFormatLabel(undefined);
-    if (!inputsEdited || resetManual) {
-      setInputs(getDefaultInputs(nextSlug, countryCode));
-      if (resetManual) setInputsEdited(false);
-    }
+    if (!inputsEdited || resetManual) { setInputs(getDefaultInputs(nextSlug, countryCode)); if (resetManual) setInputsEdited(false); }
     setOptions(getDefaultOptions(nextSlug));
     setUserOptionals(new Set());
     setDisabledOptionals(new Set());
@@ -176,35 +135,20 @@ export function AppShell() {
     setIsPlaying(false);
   };
 
+  const stepHop = (delta: number) => setHopIndex((p) => Math.min(hops.length - 1, Math.max(0, p + delta)));
+
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[var(--fin-bg)] text-[var(--fin-text)]">
       <ScenarioDrawer scenarios={SCENARIO_LIST} selectedSlug={scenario.slug} isOpen={drawerOpen} onToggleOpen={() => setDrawerOpen((p) => !p)} onSelectScenario={(s) => selectScenario(s, false)} />
       <main className="flex min-w-0 flex-1 flex-col">
         <ControlDeck
-          scenario={scenario}
-          inputs={effectiveInputs}
-          options={options}
-          theme={theme}
-          countryCode={countryCode}
-          validRails={validRails}
-          activeRail={activeRail}
-          altFormatLabel={altFormatLabel}
-          resolutionKind={resolutionKind}
-          resolutionNote={fallbackNotice ?? contextNote}
-          onChangeCountry={(next) => {
-            setCountryCode(next);
-            setExplicitUrlRailId(undefined);
-            setManualRailSelection(null);
-            setAltFormatLabel(undefined);
-            if (!inputsEdited) setInputs(getDefaultInputs(scenario.slug, next));
-            setHopIndex(0);
-          }}
-          onChangeRail={(railId) => {
-            setExplicitUrlRailId(undefined);
-            setManualRailSelection({ country: countryCode, archetype, railId });
-            setAltFormatLabel(undefined);
-            setHopIndex(0);
-          }}
+          scenario={scenario} inputs={effectiveInputs} options={options} inputsEdited={inputsEdited}
+          theme={theme} readingDepth={readingDepth} countryCode={countryCode} validRails={validRails}
+          activeRail={activeRail} altFormatLabel={altFormatLabel} resolutionKind={resolutionKind}
+          resolutionNote={fallbackNotice ?? contextNote} onToggleDrawer={() => setDrawerOpen((p) => !p)}
+          onChangeReadingDepth={setReadingDepth}
+          onChangeCountry={(next) => { setCountryCode(next); setExplicitUrlRailId(undefined); setManualRailSelection(null); setAltFormatLabel(undefined); if (!inputsEdited) setInputs(getDefaultInputs(scenario.slug, next)); setHopIndex(0); }}
+          onChangeRail={(railId) => { setExplicitUrlRailId(undefined); setManualRailSelection({ country: countryCode, archetype, railId }); setAltFormatLabel(undefined); setHopIndex(0); }}
           onChangeAltFormat={(fmt) => { setAltFormatLabel(fmt); setHopIndex(0); }}
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onChangeInput={(k, v) => { setInputsEdited(true); setInputs((prev) => ({ ...prev, [k]: v })); }}
@@ -212,22 +156,17 @@ export function AppShell() {
           onReset={() => selectScenario(scenario.slug, true)}
         />
         <RailIntelligenceBar rail={activeRail} archetype={archetype} resolutionKind={resolutionKind} contextNote={contextNote} fallbackNotice={fallbackNotice} />
-        <div className="h-48 shrink-0">
+        <div className="h-44 shrink-0">
           <NetworkStageSvg actors={actors} hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} onSelectHop={setHopIndex} />
         </div>
-        <HopScrubber hops={hops} activeHopIndex={safeHopIdx} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={(d) => setHopIndex((p) => Math.min(hops.length - 1, Math.max(0, p + d)))} onSelectHop={setHopIndex} />
+        <HopScrubber hops={hops} activeHopIndex={safeHopIdx} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           <FieldExplorerPane
-            schema={effectiveSchema}
-            hop={effectiveHop}
-            activeTab={activeTab}
-            userToggledOptionalIds={userOptionals}
-            disabledOptionalIds={disabledOptionals}
-            customFieldValues={customValues}
-            highlightedFieldId={highlightedFieldId}
-            patchesByField={patchesByField}
-            forbiddenIds={forbiddenIds}
-            onChangeTab={setActiveTab}
+            schema={effectiveSchema} hop={effectiveHop} hopIndex={safeHopIdx} hopCount={hops.length}
+            readingDepth={readingDepth} activeTab={activeTab} userToggledOptionalIds={userOptionals}
+            disabledOptionalIds={disabledOptionals} customFieldValues={customValues}
+            highlightedFieldId={highlightedFieldId} patchesByField={patchesByField} forbiddenIds={forbiddenIds}
+            onStep={stepHop} onChangeReadingDepth={setReadingDepth} onChangeTab={setActiveTab}
             onHighlightField={setHighlightedFieldId}
             onToggleOptional={(fieldId, active) => {
               if (active) { setUserOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setDisabledOptionals((p) => new Set(p).add(fieldId)); }
@@ -235,7 +174,7 @@ export function AppShell() {
             }}
             onChangeCustomValue={(id, val) => setCustomValues((p) => ({ ...p, [id]: val }))}
           />
-          <WirePayloadPane schema={effectiveSchema} result={synthesized} highlightedFieldId={highlightedFieldId} onSelectField={setHighlightedFieldId} />
+          <WirePayloadPane schema={effectiveSchema} result={synthesized} readingDepth={readingDepth} highlightedFieldId={highlightedFieldId} onSelectField={setHighlightedFieldId} onSwitchToTechnical={() => setReadingDepth('technical')} />
         </div>
       </main>
     </div>

@@ -90,7 +90,7 @@ export const IN_RBI_RTGS: RailDefinition = {
   operator: 'Reserve Bank of India (RBI)',
   settlementModel: '24/7/365 Central-Bank RTGS (₹2 Lakh Floor)',
   rulebookVersion: 'RBI ISO 20022 RTGS',
-  supportedArchetypes: ['HIGH_VALUE_RTGS', 'TREASURY_EBAM_REG'],
+  supportedArchetypes: ['INSTANT_PUSH', 'HIGH_VALUE_RTGS', 'TREASURY_EBAM_REG'],
   defaultCurrency: 'INR',
   accountIdLabel: '11-Char IFSC + Account',
   csmActorOverride: { name: 'RBI RTGS', role: 'Reserve Bank of India', identifier: 'RBISINBBXXX' },

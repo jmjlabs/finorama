@@ -1,10 +1,15 @@
-import { COUNTRIES } from '../rails';
+import { COUNTRIES, RAIL_REGISTRY } from '../rails';
 import { SCENARIO_LIST } from '../scenarios';
 import { SCHEMA_REGISTRY } from '../schemas';
 import type { TransactionInputs } from '../types/simulator';
 import { synthesizeIso8583Payload } from './iso8583Synthesizer';
 import { synthesizeJsonPayload } from './jsonSynthesizer';
-import { applyCountryAndRailToFlow, autoResolveRail, getEffectiveSchema } from './railResolver';
+import {
+  applyCountryAndRailToFlow,
+  autoResolveRail,
+  getEffectiveSchema,
+  getValidRailsForScenario,
+} from './railResolver';
 import { synthesizeFixedTextPayload, synthesizeSwiftMtPayload } from './textFormatSynthesizer';
 import { synthesizeXmlPayload } from './xmlSynthesizer';
 
@@ -134,8 +139,69 @@ export function validateCatalog(expectedCount = 60): CatalogValidationReport {
     branchesChecked,
     hopsChecked,
     railPairsChecked,
-    errors: [...errors, ...validateRailPrecedence()],
+    errors: [...errors, ...validateRailPrecedence(), ...validateIndiaRails(makeInputs)],
   };
+}
+
+function validateIndiaRails(makeInputs: (d: Partial<TransactionInputs>) => TransactionInputs): string[] {
+  const errs: string[] = [];
+  const byNum = (n: number) => SCENARIO_LIST.find((s) => s.number === n)!;
+  const s01 = byNum(1);
+  const s01Ids = new Set(getValidRailsForScenario('IN', s01).map((r) => r.railId));
+  for (const reqId of ['IN_NPCI_UPI', 'IN_NPCI_IMPS', 'IN_RBI_NEFT', 'IN_RBI_RTGS']) {
+    if (!s01Ids.has(reqId)) errs.push(`India S01 missing selectable rail "${reqId}".`);
+  }
+
+  const synth = (railId: string, scenario: ReturnType<typeof byNum>, opts?: Record<string, string>, alt?: string) => {
+    const rail = RAIL_REGISTRY[railId];
+    const inputs = makeInputs(scenario.defaultInputs);
+    const options = { ...Object.fromEntries(scenario.controls.map((c) => [c.id, c.defaultValue])), ...opts };
+    const { hops, effectiveInputs } = applyCountryAndRailToFlow({ countryCode: 'IN', rail, scenario, inputs, options, altFormatLabel: alt });
+    return hops.map((hop) => {
+      const base = SCHEMA_REGISTRY[hop.formatId];
+      if (!base) { errs.push(`India rail ${railId}: missing schema "${hop.formatId}".`); return { formatId: hop.formatId, text: '' }; }
+      const { schema, forbiddenIds } = getEffectiveSchema(base, rail, hop.formatId);
+      const out = schema.syntax === 'ISO8583'
+        ? synthesizeIso8583Payload(schema, hop, new Set(), forbiddenIds)
+        : schema.syntax === 'SWIFT_MT'
+        ? synthesizeSwiftMtPayload(schema, hop, effectiveInputs, new Set(), forbiddenIds)
+        : synthesizeXmlPayload(schema, hop, effectiveInputs, new Set(), forbiddenIds);
+      if (!out.rawText.trim()) errs.push(`India rail ${railId}: empty output for "${hop.formatId}".`);
+      return { formatId: hop.formatId, text: out.rawText };
+    });
+  };
+
+  // NEFT: happy path n06 -> n02 -> n04 -> n10, return AC04 -> n07
+  const neftOk = synth('IN_RBI_NEFT', s01);
+  if (neftOk.map((x) => x.formatId).join(',') !== 'sfms.ifn298.n06,sfms.ifn298.n02,sfms.ifn298.n04,sfms.ifn298.n10') {
+    errs.push(`IN_RBI_NEFT happy hops mismatch: ${neftOk.map((x) => x.formatId).join(',')}`);
+  }
+  if (!neftOk.every((x) => x.text.includes('{A:'))) errs.push('IN_RBI_NEFT missing SFMS {A: block header.');
+  const neftRet = synth('IN_RBI_NEFT', s01, { faultMode: 'AC04' });
+  if (!neftRet.some((x) => x.formatId === 'sfms.ifn298.n07')) errs.push('IN_RBI_NEFT AC04 missing sfms.ifn298.n07 return hop.');
+
+  // IMPS: current XML + legacy ISO 8583 alternate format
+  const impsXml = synth('IN_NPCI_IMPS', s01);
+  if (!impsXml.some((x) => x.formatId === 'imps.reqpay.1.0') || !impsXml.some((x) => x.formatId === 'imps.resppay.1.0')) {
+    errs.push('IN_NPCI_IMPS missing imps.reqpay/resppay XML hops.');
+  }
+  const imps8583 = synth('IN_NPCI_IMPS', s01, undefined, 'Legacy IMPS ISO 8583 (Pre-July 2023 Sunset)');
+  if (!imps8583.some((x) => x.formatId === 'iso8583.0200') || !imps8583.some((x) => x.formatId === 'iso8583.0210')) {
+    errs.push('IN_NPCI_IMPS legacy toggle missing iso8583.0200/0210 hops.');
+  }
+
+  // NACH & RuPay/NFS
+  if (autoResolveRail('IN', byNum(2)).rail.railId !== 'IN_NPCI_NACH') errs.push('IN S02 expected IN_NPCI_NACH.');
+  const nachS06 = synth('IN_NPCI_NACH', byNum(6));
+  if (!nachS06.some((x) => x.formatId === 'pacs.003.001.08' && x.text.includes('HDFC0000123000008841'))) {
+    errs.push('IN_NPCI_NACH S06 missing UMRN patch on pacs.003.');
+  }
+  if (autoResolveRail('IN', byNum(27)).rail.railId !== 'IN_NPCI_RUPAY_NFS') errs.push('IN S27 expected IN_NPCI_RUPAY_NFS.');
+  const rupay = synth('IN_NPCI_RUPAY_NFS', byNum(27));
+  if (!rupay.some((x) => x.formatId === 'iso8583.0100' && x.text.includes('356'))) {
+    errs.push('IN_NPCI_RUPAY_NFS S27 missing DE 49 = 356 INR lock.');
+  }
+  return errs;
 }
 
 function validateRailPrecedence(): string[] {
