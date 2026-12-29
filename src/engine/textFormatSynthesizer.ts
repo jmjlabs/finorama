@@ -44,6 +44,9 @@ export function synthesizeFixedTextPayload(
     isFieldActive(f, overrideMap, userToggledOptionalIds, disabledOptionalIds)
   );
 
+  const maxPos = active.reduce((acc, f) => Math.max(acc, f.posRange?.[1] ?? 0), 0);
+  const width = maxPos > 100 ? 106 : maxPos > 94 ? 100 : 94;
+
   const byRecord = new Map<string, SchemaFieldDef[]>();
   for (const field of active) {
     const rec = field.recordType ?? '6';
@@ -57,16 +60,14 @@ export function synthesizeFixedTextPayload(
     lines.push({ lineNumber: lines.length + 1, text, ...(fieldId ? { fieldId } : {}) });
   };
 
-  for (const rulerLine of buildRulerLines(94)) {
+  for (const rulerLine of buildRulerLines(width)) {
     push(rulerLine);
   }
-  push(`-------${'-'.repeat(94)}`);
+  push(`-------${'-'.repeat(width)}`);
 
-  const orderedRecords = [...byRecord.keys()].sort((a, b) => a.localeCompare(b));
-  for (const recType of orderedRecords) {
-    const chars = new Array<string>(94).fill(' ');
-    chars[0] = recType;
-    const fields = byRecord.get(recType) ?? [];
+  for (const [recType, fields] of byRecord.entries()) {
+    const chars = new Array<string>(width).fill(' ');
+    if (recType.length === 1) chars[0] = recType;
     let primaryFieldId: string | undefined;
 
     for (const field of fields) {
@@ -76,22 +77,23 @@ export function synthesizeFixedTextPayload(
         const len = Math.max(1, end - start + 1);
         const numeric = /^\d+$/.test(val);
         const formatted = fitPositional(val, len, numeric);
-        for (let i = 0; i < len && start - 1 + i < 94; i += 1) {
+        for (let i = 0; i < len && start - 1 + i < width; i += 1) {
           chars[start - 1 + i] = formatted[i];
         }
         if (!primaryFieldId) primaryFieldId = field.id;
       }
     }
-    push(`REC ${recType}: ${chars.join('')}`, primaryFieldId);
+    const label = recType.length === 1 ? `REC ${recType}` : recType.padEnd(5, ' ').slice(0, 5);
+    push(`${label}: ${chars.join('')}`, primaryFieldId);
   }
 
-  push(`-------${'-'.repeat(94)}`);
+  push(`-------${'-'.repeat(width)}`);
   for (const field of active) {
     const val = overrideMap.get(field.id)?.value ?? field.sampleValue;
     const range = field.posRange
-      ? `Pos ${String(field.posRange[0]).padStart(2, '0')}-${String(field.posRange[1]).padStart(2, '0')}`
+      ? `Pos ${String(field.posRange[0]).padStart(width >= 100 ? 3 : 2, '0')}-${String(field.posRange[1]).padStart(width >= 100 ? 3 : 2, '0')}`
       : field.path;
-    const recTag = field.recordType ? `R${field.recordType}` : 'RX';
+    const recTag = field.recordType ? (field.recordType.length === 1 ? `R${field.recordType}` : field.recordType.padEnd(4, ' ').slice(0, 4)) : 'RX';
     push(`${recTag} ${range} | ${field.label.padEnd(28, ' ').slice(0, 28)} | ${val}`, field.id);
   }
 

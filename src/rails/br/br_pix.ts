@@ -1,4 +1,5 @@
 import type { RailDefinition } from '../../types/rails';
+import { BR_BCB_PIX_AUTOMATICO } from './br_pix_automatico';
 
 export const BR_BCB_PIX: RailDefinition = {
   railId: 'BR_BCB_PIX',
@@ -44,4 +45,4 @@ export const BR_BCB_PIX: RailDefinition = {
   }),
 };
 
-export const BR_RAILS: RailDefinition[] = [BR_BCB_PIX];
+export const BR_RAILS: RailDefinition[] = [BR_BCB_PIX, BR_BCB_PIX_AUTOMATICO];

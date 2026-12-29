@@ -66,7 +66,7 @@ export const COUNTRIES: CountryProfile[] = [
       INSTANT_PUSH: ['IN_NPCI_UPI', 'IN_NPCI_IMPS', 'IN_RBI_NEFT', 'IN_RBI_RTGS'],
       REQUEST_TO_PAY: ['IN_NPCI_UPI'],
       BATCH_ACH: ['IN_NPCI_NACH', 'IN_RBI_NEFT'],
-      DIRECT_DEBIT: ['IN_NPCI_NACH'],
+      DIRECT_DEBIT: ['IN_NPCI_UPI_AUTOPAY', 'IN_NPCI_NACH'],
       HIGH_VALUE_RTGS: ['IN_RBI_RTGS', 'IN_RBI_NEFT'],
       CARD_POS_ATM: ['IN_NPCI_RUPAY_NFS', 'GLOBAL_CARD_8583'],
     },
@@ -81,6 +81,8 @@ export const COUNTRIES: CountryProfile[] = [
     sampleReceiver: { name: 'Alex Chen', account: 'GB82WEST12345698765432', bic: 'BARCGB22XXX' },
     defaultRailByArchetype: {
       INSTANT_PUSH: ['GB_FASTER_PAYMENTS'],
+      BATCH_ACH: ['GB_PAYUK_BACS'],
+      DIRECT_DEBIT: ['GB_PAYUK_BACS'],
       HIGH_VALUE_RTGS: ['GB_BOE_CHAPS'],
     },
   },
@@ -95,6 +97,7 @@ export const COUNTRIES: CountryProfile[] = [
     defaultRailByArchetype: {
       INSTANT_PUSH: ['BR_BCB_PIX'],
       REQUEST_TO_PAY: ['BR_BCB_PIX'],
+      DIRECT_DEBIT: ['BR_BCB_PIX_AUTOMATICO'],
     },
   },
 ];

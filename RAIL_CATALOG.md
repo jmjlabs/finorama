@@ -61,6 +61,11 @@ Referenced by `AGENTS.md`. Governs automatic `Country -> Rail -> Message Format`
   - *Archetypes:* `INSTANT_PUSH`, `REQUEST_TO_PAY`, `CROSS_RAIL_BRIDGE` (Credit-on-UPI & QR ATM)
   - *Formats:* **`upi.reqpay.1.0`**, **`upi.resppay.1.0`**, **`upi.ack.1.0`** (NPCI Custom XML over HTTPS)
   - *Features & Message Deltas:* Complete format switch from ISO 20022 to `<upi:ReqPay>` / `<upi:RespPay>`; introduces Virtual Payment Address (`addr="alice@okhdfc"`), 11-char `IFSC` + Account resolution, `<Device>` fingerprint tags, `<Creds>` encrypted MPIN block, and `<Txn type="PAY|COLLECT">`.
+- [x] **`IN_NPCI_UPI_AUTOPAY`** | **NPCI UPI AutoPay (24h Pre-Debit Notice & E-Mandate)**
+  - *Archetypes:* `DIRECT_DEBIT`, `REQUEST_TO_PAY`, `POST_PAYMENT_EXCEPTION`
+  - *Operator & Settlement:* NPCI (RBI E-Mandate Framework 2026) · UPI PIN Mandate (`UMN`) → ≥24h PDN → No-PIN Execution (`≤₹15k` general / `≤₹1L` MF, Insurance, CC)
+  - *Formats:* **`upi.reqmandate.1.0`**, **`upi.respmandate.1.0`**, **`upi.autopay.pdn.1.0`**, **`upi.reqpay.autopay.1.0`**, `upi.resppay.1.0` (NPCI Custom XML, no BAH)
+  - *Features & Message Deltas:* Enforces 32-char `UMN`, mandatory T-24h Pre-Debit Notification with opt-out token, and dynamic `<Creds>` AFA PIN injection above RBI's no-PIN ceiling.
 - [x] **`IN_NPCI_IMPS`** | **NPCI Immediate Payment Service (IMPS)**
   - *Archetypes:* `INSTANT_PUSH`, `POST_PAYMENT_EXCEPTION`
   - *Operator & Settlement:* NPCI · 24x7x365 instant P2A (IFSC + Account) / P2P (Mobile + MMID) transfer with scheduled RBI net settlement
@@ -93,12 +98,22 @@ Referenced by `AGENTS.md`. Governs automatic `Country -> Rail -> Message Format`
 - [x] **`GB_FASTER_PAYMENTS`** | **Pay.UK Faster Payments Service (FPS)**
   - *Archetypes:* `INSTANT_PUSH`
   - *Formats:* UK `pacs.008` / FPS Clearing Profile + UK Confirmation of Payee (`acmt.023`/`024`)
+- [x] **`GB_PAYUK_BACS`** | **Pay.UK Bacs (Direct Credit Payroll & Direct Debit)**
+  - *Archetypes:* `BATCH_ACH`, `DIRECT_DEBIT`, `POST_PAYMENT_EXCEPTION`
+  - *Operator & Settlement:* Pay.UK (Bacs Payment Schemes) · 3-Working-Day Cycle (Day 1 Input 22:30 → Day 2 Sorting → Day 3 09:30 BoE Settlement)
+  - *Formats:* **`bacs.std18.file`** (`FIXED_TEXT` 100/106-char ASCII with `VOL1`/`HDR1`/`HDR2`/`UHL1`/`EOF1`/`UTL1`), **`bacs.auddis.ddi`** (`0N`/`0C`/`0S`), **`bacs.arudd.advice`**
+  - *Features & Message Deltas:* Dynamic `01..100` / `01..106` column ruler (optional `bYYDDD` Julian Date), Bacs tx codes (`99` credit, `01`/`17`/`18`/`19` DD), 6-digit `SUN`, and DD Guarantee indemnity claims.
 
 ## 6. Brazil (`country: 'BR'`)
 - [x] **`BR_BCB_PIX`** | **Banco Central do Brasil Pix (SPI)**
   - *Archetypes:* `INSTANT_PUSH`, `REQUEST_TO_PAY`, `CROSS_RAIL_BRIDGE`
   - *Formats:* BCB SPI ISO 20022 `pacs.008`, `pacs.002`, `pacs.004` (`BRL`)
   - *Features & Message Deltas:* Locks `BRL`; uses 8-digit `ISPB` institution IDs instead of BICs in domestic clearing; settles in dedicated BCB specific-purpose accounts with no overdraft; includes Pix Key (`CPF`/`CNPJ`/phone/EVP) `DICT` lookup metadata.
+- [x] **`BR_BCB_PIX_AUTOMATICO`** | **Brazil Pix Automático (Recurring Scheduled Push)**
+  - *Archetypes:* `DIRECT_DEBIT`, `REQUEST_TO_PAY`, `POST_PAYMENT_EXCEPTION`
+  - *Operator & Settlement:* Banco Central do Brasil (BACEN SPI) · Push-Based Recurrence (`pain.009`/`012` → `pain.013`/`014` → Due-Date SPI `pacs.008`)
+  - *Formats:* **`pix.auto.pain009`**, **`pix.auto.pain012`**, **`pix.auto.pain013`**, **`pix.auto.pain014`**, `pacs.008.001.08` (`BRL`, 8-digit `ISPB`)
+  - *Features & Message Deltas:* Replaces debit pulls with payer-scheduled SPI instant pushes carrying `IdRecorrencia` (`RR...`), payer-set max BRL cap, and 32-char `E2EID` carried verbatim from `pain.013` into due-date `pacs.008`.
 
 ---
 

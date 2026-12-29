@@ -105,5 +105,72 @@ export function validateEcosystemNavigation(
     errs.push('IN_NPCI_RUPAY_NFS S27 missing DE 49 = 356.');
   }
 
+  // 5. Scenario #06 resolves natively (no generic fallback) across all 6 ecosystems
+  for (const cc of ['GLOBAL', 'EU', 'US', 'IN', 'GB', 'BR']) {
+    const res = autoResolveRail(cc, byNum.get(6)!);
+    if (cc !== 'GLOBAL' && res.resolutionKind === 'FALLBACK_GLOBAL_ISO') {
+      errs.push(`Scenario #06 fell back to generic ISO under ${cc}.`);
+    }
+  }
+
+  // 6. GB_PAYUK_BACS: 100-char & 106-char STD18 on S02 (99) and S06 (01/17)
+  const bacsS02 = synthHop('GB', 'GB_PAYUK_BACS', 2);
+  if (!bacsS02.some((x) => x.formatId === 'bacs.std18.file' && x.text.includes('Pos 016-017') && x.text.includes('99'))) {
+    errs.push('GB_PAYUK_BACS S02 missing STD18 Code 99 record.');
+  }
+  const bacsS06 = synthHop('GB', 'GB_PAYUK_BACS', 6);
+  if (!bacsS06.some((x) => x.formatId === 'bacs.auddis.ddi') || !bacsS06.some((x) => x.formatId === 'bacs.std18.file' && x.text.includes('01'))) {
+    errs.push('GB_PAYUK_BACS S06 missing AUDDIS 0N or STD18 Code 01.');
+  }
+  const std18Schema = SCHEMA_REGISTRY['bacs.std18.file'];
+  const s02 = byNum.get(2)!;
+  const bacs106 = synthesizeFixedTextPayload(
+    std18Schema,
+    applyCountryAndRailToFlow({ countryCode: 'GB', rail: RAIL_REGISTRY.GB_PAYUK_BACS, scenario: s02, inputs: makeInputs(s02.defaultInputs), options: {} }).hops[0],
+    new Set(['d_pdate'])
+  );
+  const data106 = bacs106.lines.find((l) => l.text.startsWith('DATA : '));
+  if (!data106 || data106.text.length - 7 !== 106) {
+    errs.push(`GB_PAYUK_BACS 106-char optional toggle produced length ${data106 ? data106.text.length - 7 : 0}.`);
+  }
+
+  // 7. BR_BCB_PIX_AUTOMATICO: pain.009 -> pain.012 -> pain.013 -> pain.014 -> pacs.008 with shared E2EID
+  const pixS06 = synthHop('BR', 'BR_BCB_PIX_AUTOMATICO', 6);
+  const pixFmts = pixS06.map((x) => x.formatId);
+  for (const req of ['pix.auto.pain009', 'pix.auto.pain012', 'pix.auto.pain013', 'pacs.008.001.08']) {
+    if (!pixFmts.includes(req)) errs.push(`BR_BCB_PIX_AUTOMATICO S06 missing "${req}".`);
+  }
+  const e2e = 'E60701190202612291000A1B2C3D4E5F';
+  if (!pixS06.filter((x) => x.formatId === 'pix.auto.pain013' || x.formatId === 'pacs.008.001.08').every((x) => x.text.includes(e2e))) {
+    errs.push('BR_BCB_PIX_AUTOMATICO S06 failed to carry E2EID from pain.013 to pacs.008.');
+  }
+
+  // 8. IN_NPCI_UPI_AUTOPAY: ReqMandate -> RespMandate -> PDN -> ReqPay + RBI ₹15k/₹1L no-PIN cap
+  const synthUpiAmount = (amount: number, note = 'Streaming Monthly') => {
+    const sc = byNum.get(6)!;
+    const rail = RAIL_REGISTRY.IN_NPCI_UPI_AUTOPAY;
+    const { hops, effectiveInputs } = applyCountryAndRailToFlow({
+      countryCode: 'IN', rail, scenario: sc,
+      inputs: makeInputs({ ...sc.defaultInputs, amount, remittanceNote: note }),
+      options: {},
+    });
+    return hops.map((h) => ({ id: h.formatId, text: synthesizeXmlPayload(SCHEMA_REGISTRY[h.formatId], h, effectiveInputs).rawText }));
+  };
+  const upiLow = synthUpiAmount(999);
+  for (const req of ['upi.reqmandate.1.0', 'upi.respmandate.1.0', 'upi.autopay.pdn.1.0', 'upi.reqpay.autopay.1.0']) {
+    if (!upiLow.some((x) => x.id === req)) errs.push(`IN_NPCI_UPI_AUTOPAY S06 missing "${req}".`);
+  }
+  if (upiLow.find((x) => x.id === 'upi.reqpay.autopay.1.0')?.text.includes('ENC_MPIN_AFA_ABOVE_CAP')) {
+    errs.push('IN_NPCI_UPI_AUTOPAY unexpectedly injected AFA PIN for INR 999 (<= 15,000).');
+  }
+  const upiHigh = synthUpiAmount(20000);
+  if (!upiHigh.find((x) => x.id === 'upi.reqpay.autopay.1.0')?.text.includes('ENC_MPIN_AFA_ABOVE_CAP')) {
+    errs.push('IN_NPCI_UPI_AUTOPAY failed to inject AFA PIN for INR 20,000 (> 15,000 general cap).');
+  }
+  const upiMf = synthUpiAmount(50000, 'Mutual Fund SIP');
+  if (upiMf.find((x) => x.id === 'upi.reqpay.autopay.1.0')?.text.includes('ENC_MPIN_AFA_ABOVE_CAP')) {
+    errs.push('IN_NPCI_UPI_AUTOPAY unexpectedly injected AFA PIN for INR 50,000 MF SIP (<= 1,00,000 cap).');
+  }
+
   return errs;
 }

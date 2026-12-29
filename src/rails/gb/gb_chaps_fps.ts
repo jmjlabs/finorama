@@ -1,4 +1,5 @@
 import type { RailDefinition } from '../../types/rails';
+import { GB_PAYUK_BACS } from './gb_bacs';
 
 export const GB_BOE_CHAPS: RailDefinition = {
   railId: 'GB_BOE_CHAPS',
@@ -62,4 +63,4 @@ export const GB_FASTER_PAYMENTS: RailDefinition = {
   ],
 };
 
-export const GB_RAILS: RailDefinition[] = [GB_BOE_CHAPS, GB_FASTER_PAYMENTS];
+export const GB_RAILS: RailDefinition[] = [GB_FASTER_PAYMENTS, GB_PAYUK_BACS, GB_BOE_CHAPS];

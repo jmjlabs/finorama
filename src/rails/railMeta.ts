@@ -19,6 +19,7 @@ const RAIL_META_MAP: Record<string, RailPresentationMeta> = {
   US_FEDWIRE: { pillBadge: 'Wire · Gross', speed: 'Seconds (22h)', settlement: 'Central-Bank RTGS', wireFormat: 'Fedwire ISO 20022' },
   US_NACHA_ACH: { pillBadge: 'ACH · Batch', speed: 'Same-Day / T+1', settlement: 'Deferred Net', wireFormat: '94-Char ASCII' },
   IN_NPCI_UPI: { pillBadge: 'UPI · 2s', speed: '< 2 sec (24×7)', settlement: 'Instant DNS', wireFormat: 'NPCI upi:ReqPay' },
+  IN_NPCI_UPI_AUTOPAY: { pillBadge: 'AutoPay · T-24h', speed: 'T-24h PDN → Instant', settlement: 'UMN E-Mandate', wireFormat: 'UPI Mandate XML' },
   IN_NPCI_IMPS: { pillBadge: 'IMPS · Instant', speed: 'Seconds (24×7)', settlement: 'Instant + RBI Net', wireFormat: 'IMPS XML / 8583' },
   IN_RBI_NEFT: { pillBadge: 'NEFT · 30m Batch', speed: '≤ 30 min (48/day)', settlement: 'Half-Hourly DNS', wireFormat: 'SFMS IFN 298' },
   IN_RBI_RTGS: { pillBadge: 'RTGS · ₹2L+ Gross', speed: 'Real-Time (24×7)', settlement: 'Central-Bank RTGS', wireFormat: 'RBI ISO 20022' },
@@ -26,7 +27,9 @@ const RAIL_META_MAP: Record<string, RailPresentationMeta> = {
   IN_NPCI_RUPAY_NFS: { pillBadge: 'RuPay · INR', speed: '< 500 ms Switch', settlement: 'Auth + Net Cycle', wireFormat: 'ISO 8583 qSPARC' },
   GB_BOE_CHAPS: { pillBadge: 'CHAPS · Gross', speed: 'Real-Time', settlement: 'BoE RTGS (GBP)', wireFormat: 'CHAPS ISO 20022' },
   GB_FASTER_PAYMENTS: { pillBadge: 'FPS · Instant', speed: 'Seconds (24×7)', settlement: 'Prefunded Net', wireFormat: 'UK FPS + CoP' },
+  GB_PAYUK_BACS: { pillBadge: 'Bacs · 3-Day', speed: '3 Working Days', settlement: 'Day 3 09:30 BoE', wireFormat: 'STD18 100/106-Char' },
   BR_BCB_PIX: { pillBadge: 'Pix · <5s', speed: '< 5 sec (24×7)', settlement: 'No-Overdraft RTGS', wireFormat: 'BCB SPI ISO 20022' },
+  BR_BCB_PIX_AUTOMATICO: { pillBadge: 'Pix Auto · Push', speed: 'Scheduled → ~3s', settlement: 'SPI Push Recurrence', wireFormat: 'BCB ISO 20022' },
 };
 
 export function getRailMeta(railId: string, fallbackLabel: string): RailPresentationMeta {
