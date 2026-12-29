@@ -1,0 +1,52 @@
+import type { MessageSchemaDef } from '../../types/simulator';
+
+export const pain013Schema: MessageSchemaDef = {
+  formatId: 'pain.013.001.07',
+  shortCode: 'pain.013',
+  versionLabel: 'ISO 20022 SR2026 (V07)',
+  syntax: 'XML',
+  family: 'pain',
+  rootTagOrMti: 'CdtrPmtActvtnReq',
+  xmlns: 'urn:iso:std:iso:20022:tech:xsd:pain.013.001.07',
+  includeBah: false,
+  title: 'Creditor Payment Activation Request (Request-to-Pay)',
+  purpose: 'Sends a structured bill/prompt backward to the payer inviting them to approve payment.',
+  fields: [
+    { id: 'msgId', path: 'CdtrPmtActvtnReq/GrpHdr/MsgId', label: 'Message ID', cardinality: '1..1', defaultActive: true, sampleValue: 'PAIN013-20261229-001', plainMeaning: 'Unique identifier for this Request-to-Pay prompt.', laymanAnalogy: 'Invoice request envelope ID.' },
+    { id: 'creDtTm', path: 'CdtrPmtActvtnReq/GrpHdr/CreDtTm', label: 'Creation Date Time', cardinality: '1..1', defaultActive: true, sampleValue: '2026-12-29T10:10:00Z', plainMeaning: 'When the biller issued the payment prompt.', laymanAnalogy: 'Time the "Pay Now" notification arrived.' },
+    { id: 'reqdExctnDt', path: 'CdtrPmtActvtnReq/PmtInf/ReqdExctnDt/Dt', label: 'Requested Due Date', cardinality: '1..1', defaultActive: true, sampleValue: '2026-12-29', plainMeaning: 'When the payee asks to be paid.', laymanAnalogy: 'Invoice due date.' },
+    { id: 'dbtrNm', path: 'CdtrPmtActvtnReq/PmtInf/Dbtr/Nm', label: 'Payer (Debtor) Name', cardinality: '1..1', defaultActive: true, sampleValue: 'Maya Patel', plainMeaning: 'Customer being prompted to pay.', laymanAnalogy: 'Bill recipient name.' },
+    { id: 'endToEndId', path: 'CdtrPmtActvtnReq/PmtInf/CdtTrfTx/PmtId/EndToEndId', label: 'End-to-End ID', cardinality: '1..1', defaultActive: true, sampleValue: 'E2E-RTP-9042', plainMeaning: 'Links the prompt to the eventual pacs.008 payment.', laymanAnalogy: 'Invoice number carried onto the payment.' },
+    { id: 'instdAmt', path: 'CdtrPmtActvtnReq/PmtInf/CdtTrfTx/Amt/InstdAmt', xmlAttr: { name: 'Ccy', fromInput: 'currency' }, label: 'Requested Amount', cardinality: '1..1', defaultActive: true, sampleValue: '180.00', plainMeaning: 'Amount the creditor is requesting.', laymanAnalogy: 'Amount requested on a Venmo/PayPal request.' },
+    { id: 'cdtrNm', path: 'CdtrPmtActvtnReq/PmtInf/CdtTrfTx/Cdtr/Nm', label: 'Payee (Creditor) Name', cardinality: '1..1', defaultActive: true, sampleValue: 'Metro Gym Club', plainMeaning: 'Party sending the Request-to-Pay.', laymanAnalogy: 'Who is asking you to pay.' },
+    { id: 'rmtInfUstrd', path: 'CdtrPmtActvtnReq/PmtInf/CdtTrfTx/RmtInf/Ustrd', label: 'Remittance Note', cardinality: '0..1', defaultActive: true, sampleValue: 'Annual Membership Renewal', plainMeaning: 'Explanation shown inside the payer banking app.', laymanAnalogy: 'Description text under the "Pay" button.' },
+    { id: 'amtModAllwd', path: 'CdtrPmtActvtnReq/PmtInf/CdtTrfTx/PmtTpInf/SvcLvl/Prtry', label: 'Amount Modification Allowed', cardinality: '0..1', defaultActive: false, sampleValue: 'MOD_OK', plainMeaning: 'Signals whether the payer can edit the requested amount.', laymanAnalogy: 'Allowing partial payment of a bill.' },
+    { id: 'xpryDt', path: 'CdtrPmtActvtnReq/PmtInf/XpryDt/Dt', label: 'Request Expiry Date', cardinality: '0..1', defaultActive: false, sampleValue: '2027-01-12', plainMeaning: 'Deadline after which the prompt can no longer be accepted.', laymanAnalogy: 'Offer expires date.' },
+    { id: 'cdtrTwnNm', path: 'CdtrPmtActvtnReq/PmtInf/CdtTrfTx/Cdtr/PstlAdr/TwnNm', label: 'Creditor Town (SR2026)', cardinality: '0..1', defaultActive: false, sampleValue: 'London', plainMeaning: 'Structured city name of the biller.', laymanAnalogy: 'Merchant city shown for trust.' },
+    { id: 'cdtrCtry', path: 'CdtrPmtActvtnReq/PmtInf/CdtTrfTx/Cdtr/PstlAdr/Ctry', label: 'Creditor Country (SR2026)', cardinality: '0..1', defaultActive: false, sampleValue: 'GB', plainMeaning: 'Structured ISO 3166 country code.', laymanAnalogy: 'Country badge on the bill.' },
+  ],
+};
+
+export const pain014Schema: MessageSchemaDef = {
+  formatId: 'pain.014.001.07',
+  shortCode: 'pain.014',
+  versionLabel: 'ISO 20022 SR2026 (V07)',
+  syntax: 'XML',
+  family: 'pain',
+  rootTagOrMti: 'CdtrPmtActvtnReqStsRpt',
+  xmlns: 'urn:iso:std:iso:20022:tech:xsd:pain.014.001.07',
+  includeBah: false,
+  title: 'Request-to-Pay Status Report',
+  purpose: 'Carries the payer’s decision: accept, edit amount, or decline the pain.013 prompt.',
+  fields: [
+    { id: 'msgId', path: 'CdtrPmtActvtnReqStsRpt/GrpHdr/MsgId', label: 'Status Message ID', cardinality: '1..1', defaultActive: true, sampleValue: 'PAIN014-20261229-001', plainMeaning: 'Unique identifier for this RTP response.', laymanAnalogy: 'Reply receipt number.' },
+    { id: 'creDtTm', path: 'CdtrPmtActvtnReqStsRpt/GrpHdr/CreDtTm', label: 'Creation Date Time', cardinality: '1..1', defaultActive: true, sampleValue: '2026-12-29T10:11:12Z', plainMeaning: 'When the payer tapped Approve or Decline.', laymanAnalogy: 'Button-tap timestamp.' },
+    { id: 'orgnlMsgId', path: 'CdtrPmtActvtnReqStsRpt/OrgnlGrpInfAndSts/OrgnlMsgId', label: 'Original Request MsgId', cardinality: '1..1', defaultActive: true, sampleValue: 'PAIN013-20261229-001', plainMeaning: 'Links back to the original pain.013.', laymanAnalogy: 'Quoting the invoice prompt ID.' },
+    { id: 'orgnlEndToEndId', path: 'CdtrPmtActvtnReqStsRpt/OrgnlPmtInfAndSts/TxInfAndSts/OrgnlEndToEndId', label: 'Original End-to-End ID', cardinality: '1..1', defaultActive: true, sampleValue: 'E2E-RTP-9042', plainMeaning: 'Golden-thread reference carried forward.', laymanAnalogy: 'Matching invoice number.' },
+    { id: 'txSts', path: 'CdtrPmtActvtnReqStsRpt/OrgnlPmtInfAndSts/TxInfAndSts/TxSts', label: 'Decision Status', cardinality: '1..1', defaultActive: true, sampleValue: 'ACCP', plainMeaning: 'ACCP = Approved, RJCT = Declined, ACTC = Accepted with edits.', laymanAnalogy: 'Approve / Edit / Decline stamp.' },
+    { id: 'rsnCd', path: 'CdtrPmtActvtnReqStsRpt/OrgnlPmtInfAndSts/TxInfAndSts/StsRsnInf/Rsn/Cd', label: 'Reason Code', cardinality: 'CONDITIONAL', defaultActive: false, sampleValue: 'CUST', plainMeaning: 'Reason why payer declined (CUST = Requested by Debtor).', laymanAnalogy: 'Note saying "Customer declined bill".' },
+    { id: 'modAmt', path: 'CdtrPmtActvtnReqStsRpt/OrgnlPmtInfAndSts/TxInfAndSts/OrgnlTxRef/Amt/InstdAmt', xmlAttr: { name: 'Ccy', fromInput: 'currency' }, label: 'Modified Amount', cardinality: '0..1', defaultActive: false, sampleValue: '120.00', plainMeaning: 'Updated amount when the payer chose partial payment.', laymanAnalogy: 'Paying $120 now instead of $180.' },
+    { id: 'addtlInf', path: 'CdtrPmtActvtnReqStsRpt/OrgnlPmtInfAndSts/TxInfAndSts/StsRsnInf/AddtlInf', label: 'Additional Info', cardinality: '0..1', defaultActive: false, sampleValue: 'Approved via mobile banking app.', plainMeaning: 'Optional note from payer or debtor bank.', laymanAnalogy: 'Short reply message to the biller.' },
+    { id: 'dbtrCtry', path: 'CdtrPmtActvtnReqStsRpt/OrgnlPmtInfAndSts/TxInfAndSts/OrgnlTxRef/Dbtr/Pty/PstlAdr/Ctry', label: 'Debtor Country (SR2026)', cardinality: '0..1', defaultActive: false, sampleValue: 'GB', plainMeaning: 'Structured country code echoed on response.', laymanAnalogy: 'Country tag.' },
+  ],
+};

@@ -1,0 +1,51 @@
+import type { MessageSchemaDef } from '../../types/simulator';
+
+export const camt052Schema: MessageSchemaDef = {
+  formatId: 'camt.052.001.08',
+  shortCode: 'camt.052',
+  versionLabel: 'ISO 20022 SR2026 (V08)',
+  syntax: 'XML',
+  family: 'camt',
+  rootTagOrMti: 'BkToCstmrAcctRpt',
+  xmlns: 'urn:iso:std:iso:20022:tech:xsd:camt.052.001.08',
+  includeBah: false,
+  title: 'Bank-to-Customer Account Report (Intraday)',
+  purpose: 'Interim balance and entry report delivered throughout the business day.',
+  fields: [
+    { id: 'msgId', path: 'BkToCstmrAcctRpt/GrpHdr/MsgId', label: 'Report Message ID', cardinality: '1..1', defaultActive: true, sampleValue: 'CAMT052-20261229-1200', plainMeaning: 'Unique identifier for this intraday snapshot.', laymanAnalogy: 'Midday bank-balance printout ID.' },
+    { id: 'acctIban', path: 'BkToCstmrAcctRpt/Rpt/Acct/Id/IBAN', label: 'Account IBAN', cardinality: '1..1', defaultActive: true, sampleValue: 'GB29NWBK60161331926819', plainMeaning: 'Corporate treasury account reported on.', laymanAnalogy: 'Account number on the snapshot.' },
+    { id: 'balTp', path: 'BkToCstmrAcctRpt/Rpt/Bal/Tp/CdOrPrtry/Cd', label: 'Balance Type', cardinality: '1..1', defaultActive: true, sampleValue: 'ITBD', plainMeaning: 'ITBD = Interim Booked Balance.', laymanAnalogy: 'Label reading "Midday Balance".' },
+    { id: 'balAmt', path: 'BkToCstmrAcctRpt/Rpt/Bal/Amt', xmlAttr: { name: 'Ccy', fromInput: 'currency' }, label: 'Balance Amount', cardinality: '1..1', defaultActive: true, sampleValue: '84250.00', plainMeaning: 'Current intraday cash balance.', laymanAnalogy: 'Live cash left in the checking account.' },
+    { id: 'ntryAmt', path: 'BkToCstmrAcctRpt/Rpt/Ntry/Amt', xmlAttr: { name: 'Ccy', fromInput: 'currency' }, label: 'Entry Amount', cardinality: '0..1', defaultActive: true, sampleValue: '12500.00', plainMeaning: 'Payroll batch or individual entry amount.', laymanAnalogy: 'Line-item debit on the live feed.' },
+    { id: 'cdtDbtInd', path: 'BkToCstmrAcctRpt/Rpt/Ntry/CdtDbtInd', label: 'Credit/Debit Indicator', cardinality: '0..1', defaultActive: true, sampleValue: 'DBIT', plainMeaning: 'DBIT = outgoing, CRDT = incoming.', laymanAnalogy: 'Minus or plus sign.' },
+    { id: 'nbOfTxs', path: 'BkToCstmrAcctRpt/Rpt/Ntry/NtryDtls/Btch/NbOfTxs', label: 'Batch Tx Count', cardinality: '0..1', defaultActive: false, sampleValue: '3', plainMeaning: 'How many payroll items were rolled into this single line.', laymanAnalogy: '"3 salaries grouped into 1 line".' },
+    { id: 'ntryRef', path: 'BkToCstmrAcctRpt/Rpt/Ntry/NtryRef', label: 'Entry Reference', cardinality: '0..1', defaultActive: false, sampleValue: 'PAYROLL-DEC-2026', plainMeaning: 'Bank reconciliation key.', laymanAnalogy: 'Payroll run tag.' },
+    { id: 'bkTxCd', path: 'BkToCstmrAcctRpt/Rpt/Ntry/BkTxCd/Prtry/Cd', label: 'Bank Tx Code', cardinality: '0..1', defaultActive: false, sampleValue: 'SALA-BATCH', plainMeaning: 'Categorizes the booking line for ERP auto-matching.', laymanAnalogy: 'Ledger bucket label.' },
+    { id: 'creDtTm', path: 'BkToCstmrAcctRpt/GrpHdr/CreDtTm', label: 'Creation Date Time', cardinality: '0..1', defaultActive: false, sampleValue: '2026-12-29T12:00:00Z', plainMeaning: 'Snapshot generation timestamp.', laymanAnalogy: 'Report clock time.' },
+  ],
+};
+
+export const camt053Schema: MessageSchemaDef = {
+  formatId: 'camt.053.001.08',
+  shortCode: 'camt.053',
+  versionLabel: 'ISO 20022 SR2026 (V08)',
+  syntax: 'XML',
+  family: 'camt',
+  rootTagOrMti: 'BkToCstmrStmt',
+  xmlns: 'urn:iso:std:iso:20022:tech:xsd:camt.053.001.08',
+  includeBah: false,
+  title: 'Bank-to-Customer Statement (End-of-Day)',
+  purpose: 'Official legal end-of-day statement replacing legacy MT940.',
+  fields: [
+    { id: 'msgId', path: 'BkToCstmrStmt/GrpHdr/MsgId', label: 'Statement Message ID', cardinality: '1..1', defaultActive: true, sampleValue: 'CAMT053-20261229-EOD', plainMeaning: 'Unique identifier for the official EOD statement.', laymanAnalogy: 'Official monthly/daily statement ID.' },
+    { id: 'stmtId', path: 'BkToCstmrStmt/Stmt/Id', label: 'Statement Sequence ID', cardinality: '1..1', defaultActive: true, sampleValue: 'STMT-2026-363', plainMeaning: 'Sequential statement number for audit continuity.', laymanAnalogy: 'Statement #363 of the year.' },
+    { id: 'acctIban', path: 'BkToCstmrStmt/Stmt/Acct/Id/IBAN', label: 'Account IBAN', cardinality: '1..1', defaultActive: true, sampleValue: 'GB29NWBK60161331926819', plainMeaning: 'Account covered by this official statement.', laymanAnalogy: 'Account number printed at top.' },
+    { id: 'balTp', path: 'BkToCstmrStmt/Stmt/Bal/Tp/CdOrPrtry/Cd', label: 'Closing Balance Type', cardinality: '1..1', defaultActive: true, sampleValue: 'CLBD', plainMeaning: 'CLBD = Closing Booked Balance.', laymanAnalogy: 'Final end-of-day balance label.' },
+    { id: 'balAmt', path: 'BkToCstmrStmt/Stmt/Bal/Amt', xmlAttr: { name: 'Ccy', fromInput: 'currency' }, label: 'Closing Balance', cardinality: '1..1', defaultActive: true, sampleValue: '84250.00', plainMeaning: 'Legal end-of-day settled balance.', laymanAnalogy: 'Final cash number at midnight.' },
+    { id: 'ntryAmt', path: 'BkToCstmrStmt/Stmt/Ntry/Amt', xmlAttr: { name: 'Ccy', fromInput: 'currency' }, label: 'Entry Amount', cardinality: '0..1', defaultActive: true, sampleValue: '12500.00', plainMeaning: 'Booked debit or credit line on the statement.', laymanAnalogy: 'Entry row on your statement.' },
+    { id: 'cdtDbtInd', path: 'BkToCstmrStmt/Stmt/Ntry/CdtDbtInd', label: 'Credit/Debit Indicator', cardinality: '0..1', defaultActive: true, sampleValue: 'DBIT', plainMeaning: 'Direction of the booked entry.', laymanAnalogy: 'Plus or minus indicator.' },
+    { id: 'stsCd', path: 'BkToCstmrStmt/Stmt/Ntry/Sts/Cd', label: 'Entry Status', cardinality: '0..1', defaultActive: false, sampleValue: 'BOOK', plainMeaning: 'Always BOOK for finalized statement entries.', laymanAnalogy: 'Confirmed posted stamp.' },
+    { id: 'nbOfTxs', path: 'BkToCstmrStmt/Stmt/Ntry/NtryDtls/Btch/NbOfTxs', label: 'Batch Tx Count', cardinality: '0..1', defaultActive: false, sampleValue: '3', plainMeaning: 'Number of underlying transfers if BtchBookg=true.', laymanAnalogy: 'Count of salaries inside the lump line.' },
+    { id: 'addtlNtryInf', path: 'BkToCstmrStmt/Stmt/Ntry/AddtlNtryInf', label: 'Additional Entry Info', cardinality: '0..1', defaultActive: false, sampleValue: 'PAYROLL BATCH BOOKED', plainMeaning: 'Narrative description for accountants.', laymanAnalogy: 'Memo shown on the PDF statement.' },
+  ],
+};

@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root {
+  --fin-bg: #0b0f19;
+  --fin-surface: #111827;
+  --fin-surface-2: #161f33;
+  --fin-border: #1f2937;
+  --fin-text: #f3f4f6;
+  --fin-text-muted: #9ca3af;
+  --fin-code-bg: #080b12;
+  --fin-highlight: rgba(99, 102, 241, 0.22);
+
+  --proto-pain: #6366f1;
+  --proto-pacs: #10b981;
+  --proto-camt: #f59e0b;
+  --proto-acmt: #0ea5e9;
+  --proto-card: #d946ef;
+  --proto-json: #8b5cf6;
+  --proto-err: #f43f5e;
+}
+
+:root[data-theme='light'] {
+  --fin-bg: #f3f4f6;
+  --fin-surface: #ffffff;
+  --fin-surface-2: #f9fafb;
+  --fin-border: #e5e7eb;
+  --fin-text: #111827;
+  --fin-text-muted: #6b7280;
+  --fin-code-bg: #f8fafc;
+  --fin-highlight: rgba(99, 102, 241, 0.14);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--fin-bg);
+  color: var(--fin-text);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+@keyframes finPulseHold {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(245, 158, 11, 0);
+  }
+}
+
+.fin-pulse-hold {
+  animation: finPulseHold 1.4s ease-in-out infinite;
+}
+
+@keyframes finDashFlow {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+.fin-dash-flow {
+  animation: finDashFlow 1.2s linear infinite;
+}

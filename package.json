@@ -1,0 +1,25 @@
+{
+  "name": "finorama",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build && cp dist/index.html dist/404.html",
+    "verify": "esbuild src/engine/validateCatalog.ts --bundle --format=esm --platform=node --outfile=/tmp/finorama-validate.mjs && node --input-type=module -e \"import { validateCatalog } from '/tmp/finorama-validate.mjs'; const r = validateCatalog(60); console.log('Catalog audit:', r.totalScenarios, 'scenarios,', r.totalSchemas, 'schemas,', r.branchesChecked, 'branches,', r.hopsChecked, 'hops,', r.errors.length, 'errors'); if (r.errors.length) { console.error(r.errors.join('\\n')); process.exit(1); }\" && rm -f /tmp/finorama-validate.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.6.2",
+    "vite": "^6.0.5"
+  }
+}

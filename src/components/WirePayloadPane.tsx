@@ -1,0 +1,108 @@
+import { Check, Copy } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { MessageSchemaDef, SynthesizedWireResult } from '../types/simulator';
+
+interface WirePayloadPaneProps {
+  schema: MessageSchemaDef;
+  result: SynthesizedWireResult;
+  highlightedFieldId?: string;
+  onSelectField: (fieldId?: string) => void;
+}
+
+export function WirePayloadPane({
+  schema,
+  result,
+  highlightedFieldId,
+  onSelectField,
+}: WirePayloadPaneProps) {
+  const [copied, setCopied] = useState(false);
+  const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
+
+  useEffect(() => {
+    if (!highlightedFieldId) return;
+    const match = result.lines.find((line) => line.fieldId === highlightedFieldId);
+    if (match) {
+      lineRefs.current[match.lineNumber]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [highlightedFieldId, result.lines]);
+
+  const handleCopy = async () => {
+    await navigator.clipboard?.writeText(result.rawText).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1400);
+  };
+
+  return (
+    <section className="flex min-h-0 flex-1 flex-col bg-[var(--fin-code-bg)]">
+      <div className="flex items-center justify-between border-b border-[var(--fin-border)] bg-[var(--fin-surface)] px-3 py-2">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-[var(--fin-text)]">{schema.formatId}</span>
+          <span className="rounded bg-[var(--fin-surface-2)] px-1.5 py-0.5 font-mono text-[10px] text-indigo-400">
+            {schema.syntax}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="inline-flex items-center gap-1 rounded border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-0.5 text-[11px] text-[var(--fin-text)]"
+        >
+          {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+
+      {result.iso8583Bitmap && (
+        <div className="border-b border-[var(--fin-border)] bg-[var(--fin-surface)]/80 p-3">
+          <div className="mb-1.5 flex items-center justify-between font-mono text-[10px]">
+            <span className="text-fuchsia-400">
+              {result.iso8583Bitmap.isExtended128 ? '128-bit Extended Bitmap' : '64-bit Primary Bitmap'}
+            </span>
+            <span className="text-[var(--fin-text)]">{result.iso8583Bitmap.hex}</span>
+          </div>
+          <div className="grid grid-cols-16 gap-0.5">
+            {result.iso8583Bitmap.bits.map((on, idx) => (
+              <div
+                key={idx}
+                title={`DE ${idx + 1}: ${on ? 'ON' : 'OFF'}`}
+                className={`flex h-4 items-center justify-center rounded-sm font-mono text-[8px] font-semibold ${
+                  on
+                    ? idx === 0
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-fuchsia-500 text-white'
+                    : 'bg-[var(--fin-surface-2)] text-[var(--fin-text-muted)]'
+                }`}
+              >
+                {idx + 1}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="flex-1 overflow-auto p-3 font-mono text-[11.5px] leading-5">
+        {result.lines.map((line) => {
+          const isHighlighted = Boolean(highlightedFieldId && line.fieldId === highlightedFieldId);
+          return (
+            <div
+              key={line.lineNumber}
+              ref={(el) => { lineRefs.current[line.lineNumber] = el; }}
+              onClick={() => line.fieldId && onSelectField(line.fieldId)}
+              className={`flex gap-3 rounded px-1.5 transition ${
+                line.fieldId ? 'cursor-pointer' : ''
+              } ${
+                isHighlighted
+                  ? 'bg-[var(--fin-highlight)] font-semibold text-indigo-400 ring-1 ring-indigo-500/40'
+                  : 'text-[var(--fin-text)] hover:bg-indigo-500/5'
+              }`}
+            >
+              <span className="w-6 shrink-0 select-none text-right text-[var(--fin-text-muted)]">
+                {line.lineNumber}
+              </span>
+              <span className="whitespace-pre">{line.text}</span>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

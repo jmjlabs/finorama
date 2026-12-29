@@ -1,0 +1,73 @@
+import type { MessageSchemaDef } from '../../types/simulator';
+
+export const pain009Schema: MessageSchemaDef = {
+  formatId: 'pain.009.001.06',
+  shortCode: 'pain.009',
+  versionLabel: 'ISO 20022 (V06)',
+  syntax: 'XML',
+  family: 'pain',
+  rootTagOrMti: 'MndtInitnReq',
+  xmlns: 'urn:iso:std:iso:20022:tech:xsd:pain.009.001.06',
+  includeBah: false,
+  title: 'Mandate Initiation Request',
+  purpose: 'Registers a customer’s pre-authorization for recurring direct debits.',
+  fields: [
+    { id: 'msgId', path: 'MndtInitnReq/GrpHdr/MsgId', label: 'Message ID', cardinality: '1..1', defaultActive: true, sampleValue: 'PAIN009-20260115-001', plainMeaning: 'Unique ID for this mandate registration.', laymanAnalogy: 'Application number for auto-pay.' },
+    { id: 'mndtId', path: 'MndtInitnReq/Mndt/MndtId', label: 'Mandate ID', cardinality: '1..1', defaultActive: true, sampleValue: 'MNDT-UTIL-8841', plainMeaning: 'Permanent ID representing the signed auto-pay agreement.', laymanAnalogy: 'Auto-pay contract number.' },
+    { id: 'dbtrNm', path: 'MndtInitnReq/Mndt/Dbtr/Nm', label: 'Debtor Name', cardinality: '1..1', defaultActive: true, sampleValue: 'Maya Patel', plainMeaning: 'Customer granting auto-pay permission.', laymanAnalogy: 'Subscriber name.' },
+    { id: 'cdtrNm', path: 'MndtInitnReq/Mndt/Cdtr/Nm', label: 'Creditor Name', cardinality: '1..1', defaultActive: true, sampleValue: 'Metro Grid Electric', plainMeaning: 'Utility authorized to pull bills.', laymanAnalogy: 'Electric company.' },
+    { id: 'frqcy', path: 'MndtInitnReq/Mndt/Ocrncs/Frqcy/Tp', label: 'Frequency', cardinality: '0..1', defaultActive: true, sampleValue: 'MNTH', plainMeaning: 'Billing cadence (MNTH = Monthly).', laymanAnalogy: 'How often bills are pulled.' },
+    { id: 'maxAmt', path: 'MndtInitnReq/Mndt/MaxAmt', xmlAttr: { name: 'Ccy', fromInput: 'currency' }, label: 'Maximum Allowed Amount', cardinality: '0..1', defaultActive: false, sampleValue: '500.00', plainMeaning: 'Safety cap on any single direct debit pull.', laymanAnalogy: 'Spending limit on auto-pay.' },
+    { id: 'dtOfSgntr', path: 'MndtInitnReq/Mndt/Ocrncs/FrstColltnDt', label: 'First Collection Date', cardinality: '0..1', defaultActive: false, sampleValue: '2026-02-01', plainMeaning: 'Earliest allowed pull date.', laymanAnalogy: 'Auto-pay start date.' },
+    { id: 'dbtrTwnNm', path: 'MndtInitnReq/Mndt/Dbtr/PstlAdr/TwnNm', label: 'Debtor Town (SR2026)', cardinality: '0..1', defaultActive: false, sampleValue: 'London', plainMeaning: 'Structured city name of the subscriber.', laymanAnalogy: 'Service address city.' },
+    { id: 'dbtrCtry', path: 'MndtInitnReq/Mndt/Dbtr/PstlAdr/Ctry', label: 'Debtor Country (SR2026)', cardinality: '0..1', defaultActive: false, sampleValue: 'GB', plainMeaning: 'Structured ISO country code.', laymanAnalogy: 'Country code.' },
+  ],
+};
+
+export const pain012Schema: MessageSchemaDef = {
+  formatId: 'pain.012.001.06',
+  shortCode: 'pain.012',
+  versionLabel: 'ISO 20022 (V06)',
+  syntax: 'XML',
+  family: 'pain',
+  rootTagOrMti: 'MndtAccptncRpt',
+  xmlns: 'urn:iso:std:iso:20022:tech:xsd:pain.012.001.06',
+  includeBah: false,
+  title: 'Mandate Acceptance Report',
+  purpose: 'Confirms the debtor and debtor bank accepted the recurring mandate.',
+  fields: [
+    { id: 'msgId', path: 'MndtAccptncRpt/GrpHdr/MsgId', label: 'Message ID', cardinality: '1..1', defaultActive: true, sampleValue: 'PAIN012-20260115-001', plainMeaning: 'Unique identifier for the mandate confirmation.', laymanAnalogy: 'Confirmation email ID.' },
+    { id: 'mndtId', path: 'MndtAccptncRpt/UndrlygAccptncDtls/OrgnlMndt/OrgnlMndtId', label: 'Mandate ID', cardinality: '1..1', defaultActive: true, sampleValue: 'MNDT-UTIL-8841', plainMeaning: 'Matches the pain.009 mandate ID.', laymanAnalogy: 'Auto-pay contract confirmed.' },
+    { id: 'accptd', path: 'MndtAccptncRpt/UndrlygAccptncDtls/AccptncRslt/Accptd', label: 'Accepted Flag', cardinality: '1..1', defaultActive: true, sampleValue: 'true', plainMeaning: 'true if mandate is active; false if rejected.', laymanAnalogy: 'Auto-pay ON/OFF switch.' },
+    { id: 'rsnCd', path: 'MndtAccptncRpt/UndrlygAccptncDtls/AccptncRslt/RjctRsn/Cd', label: 'Reject Reason Code', cardinality: '0..1', defaultActive: false, sampleValue: 'MD01', plainMeaning: 'Explains why mandate registration failed.', laymanAnalogy: 'Error tag if unsigned or invalid.' },
+    { id: 'addtlInf', path: 'MndtAccptncRpt/UndrlygAccptncDtls/AccptncRslt/AddtlRjctRsnInf', label: 'Additional Info', cardinality: '0..1', defaultActive: false, sampleValue: 'Mandate verified and stored.', plainMeaning: 'Human-readable status detail.', laymanAnalogy: 'Short confirmation note.' },
+    { id: 'orgnlMsgId', path: 'MndtAccptncRpt/UndrlygAccptncDtls/OrgnlMsgInf/MsgId', label: 'Original Request MsgId', cardinality: '0..1', defaultActive: false, sampleValue: 'PAIN009-20260115-001', plainMeaning: 'Links back to pain.009.', laymanAnalogy: 'Reference to original application.' },
+    { id: 'dbtrCtry', path: 'MndtAccptncRpt/UndrlygAccptncDtls/OrgnlMndt/OrgnlMndt/Dbtr/PstlAdr/Ctry', label: 'Debtor Country (SR2026)', cardinality: '0..1', defaultActive: false, sampleValue: 'GB', plainMeaning: 'Structured country code.', laymanAnalogy: 'Country tag.' },
+  ],
+};
+
+export const pain008Schema: MessageSchemaDef = {
+  formatId: 'pain.008.001.08',
+  shortCode: 'pain.008',
+  versionLabel: 'ISO 20022 SR2026 (V08)',
+  syntax: 'XML',
+  family: 'pain',
+  rootTagOrMti: 'CstmrDrctDbtInitn',
+  xmlns: 'urn:iso:std:iso:20022:tech:xsd:pain.008.001.08',
+  includeBah: false,
+  title: 'Customer Direct Debit Initiation',
+  purpose: 'Submitted by the biller to their bank to initiate a pull collection.',
+  fields: [
+    { id: 'msgId', path: 'CstmrDrctDbtInitn/GrpHdr/MsgId', label: 'Message ID', cardinality: '1..1', defaultActive: true, sampleValue: 'PAIN008-20261229-001', plainMeaning: 'Unique batch ID created by the biller.', laymanAnalogy: 'Billing run ID.' },
+    { id: 'reqdColltnDt', path: 'CstmrDrctDbtInitn/PmtInf/ReqdColltnDt', label: 'Requested Collection Date', cardinality: '1..1', defaultActive: true, sampleValue: '2026-12-29', plainMeaning: 'Target date to debit customer accounts.', laymanAnalogy: 'Scheduled auto-pay draft date.' },
+    { id: 'cdtrNm', path: 'CstmrDrctDbtInitn/PmtInf/Cdtr/Nm', label: 'Creditor (Biller) Name', cardinality: '1..1', defaultActive: true, sampleValue: 'Metro Grid Electric', plainMeaning: 'Company initiating the pull.', laymanAnalogy: 'Utility company.' },
+    { id: 'endToEndId', path: 'CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/PmtId/EndToEndId', label: 'End-to-End ID', cardinality: '1..1', defaultActive: true, sampleValue: 'E2E-UTIL-202612', plainMeaning: 'Monthly bill reference.', laymanAnalogy: 'December bill number.' },
+    { id: 'instdAmt', path: 'CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/InstdAmt', xmlAttr: { name: 'Ccy', fromInput: 'currency' }, label: 'Instructed Amount', cardinality: '1..1', defaultActive: true, sampleValue: '124.50', plainMeaning: 'Amount to pull from the customer.', laymanAnalogy: 'Bill total.' },
+    { id: 'mndtId', path: 'CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/DrctDbtTx/MndtRltdInf/MndtId', label: 'Mandate ID', cardinality: '1..1', defaultActive: true, sampleValue: 'MNDT-UTIL-8841', plainMeaning: 'References the active pain.009/012 mandate.', laymanAnalogy: 'Auto-pay permission ID.' },
+    { id: 'dbtrNm', path: 'CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/Dbtr/Nm', label: 'Debtor Name', cardinality: '1..1', defaultActive: true, sampleValue: 'Maya Patel', plainMeaning: 'Customer being billed.', laymanAnalogy: 'Account holder name.' },
+    { id: 'rmtInfUstrd', path: 'CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/RmtInf/Ustrd', label: 'Remittance Note', cardinality: '0..1', defaultActive: false, sampleValue: 'December Electricity Bill', plainMeaning: 'Memo shown on customer statement.', laymanAnalogy: 'Line item description.' },
+    { id: 'seqTp', path: 'CstmrDrctDbtInitn/PmtInf/PmtTpInf/SeqTp', label: 'Sequence Type', cardinality: '0..1', defaultActive: false, sampleValue: 'RCUR', plainMeaning: 'Recurring vs first collection.', laymanAnalogy: 'Monthly repeat marker.' },
+    { id: 'purpCd', path: 'CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/Purp/Cd', label: 'Purpose Code', cardinality: '0..1', defaultActive: false, sampleValue: 'ELEC', plainMeaning: 'Utility classification code.', laymanAnalogy: 'Bill category.' },
+    { id: 'dbtrTwnNm', path: 'CstmrDrctDbtInitn/PmtInf/DrctDbtTxInf/Dbtr/PstlAdr/TwnNm', label: 'Debtor Town (SR2026)', cardinality: '0..1', defaultActive: false, sampleValue: 'London', plainMeaning: 'Structured city name.', laymanAnalogy: 'Customer city.' },
+  ],
+};

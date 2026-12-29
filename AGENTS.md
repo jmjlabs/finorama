@@ -1,0 +1,50 @@
+# FINORAMA — AI Coding Agent Instructions
+
+`finorama` is a 100% client-side, interactive payment message simulator hosted on GitHub Pages (`base: '/finorama/'`). It visualizes behind-the-scenes actors, ledger holds vs. settlements, dynamic flow branching, and live message synthesis across ISO 20022, ISO 8583, and Cross-Rail APIs.
+
+## 1. Authoritative Repository Pointers
+Before writing or modifying code, inspect these four anchor files:
+1. **`SCENE_CATALOG.md`** — **Single source of truth for all scenarios** (Pillar I–IV, Scenarios 01–60, plus any 61+ additions). Check `[ ]` vs `[x]` status, slugs, default chains, and required mutator controls here.
+2. **`src/types/simulator.ts`** — **FROZEN TypeScript contract** (created in Package 1). Do NOT rename or break existing interfaces when implementing Packages 2–6 or new scenarios.
+3. **`src/schemas/index.ts`** — Barrel registry (`SCHEMA_REGISTRY`) mapping `formatId` (e.g., `'pacs.008.001.08'`, `'iso8583.0100'`) to `MessageSchemaDef`.
+4. **`src/scenarios/index.ts`** — Barrel list (`SCENARIO_LIST`) exporting all implemented `ScenarioDefinition` objects sorted by `number`.
+
+## 2. Non-Negotiable Architecture Rules
+- **Static GitHub Pages Hosting:** Vite + React 19 + TypeScript + `@tailwindcss/vite` + `lucide-react`. `vite.config.ts` MUST set `base: '/finorama/'`. Build script MUST copy `dist/index.html` to `dist/404.html`. Store UI state in `window.location.hash` (`urlState.ts`), never `BrowserRouter` paths.
+- **One Scenario Per File (< 200 lines):** Place each scenario in its own modular file under `src/scenarios/pillar<1|2|3|4>/s<NN>_<short_name>.ts` (e.g., `src/scenarios/pillar1/s01_instant_domestic.ts`). Keep every file under 200–250 lines.
+- **Dynamic Payload Synthesis Only:** Never hardcode raw XML blocks or static ISO 8583 hex bitmaps inside scenario files. Scenarios pass declarative `fieldOverrides` into `SCHEMA_REGISTRY` definitions so `xmlSynthesizer.ts`, `iso8583Synthesizer.ts`, and `jsonSynthesizer.ts` generate payloads and per-line hover maps dynamically.
+- **All Available Fields at Every Hop:** Every schema in `src/schemas/` must define both Mandatory (`defaultActive: true`) and at least 4–6 Optional/Conditional (`defaultActive: false`) fields with `plainMeaning`, `laymanAnalogy`, and `sampleValue`. Users can toggle optional fields ON/OFF in `FieldExplorerPane` and watch the XML or ISO 8583 64/128-bit hex bitmap recalculate live.
+- **SR 2026 ISO 20022 Compliance:** Use structured postal address paths (`PstlAdr/StrtNm`, `PstlAdr/BldgNb`, `PstlAdr/PstCd`, `PstlAdr/TwnNm`, `PstlAdr/Ctry`), not unstructured `AdrLine`. Wrap interbank ISO 20022 messages (`includeBah: true`) with `head.001.001.02` (`BusMsgEnvlp/AppHdr`).
+- **Default Flow + Flow Mutators:** Every scenario must open in a zero-configuration Default Happy Path (`defaultInputs` + `defaultValue` on controls) AND alter its hops, actors, error flags, or payload math when the user changes any option in `controls`.
+- **No Stubs or TODOs:** Output complete, compiling TypeScript.
+
+## 3. Standard Operating Procedure (SOP): Implementing or Adding a Scenario
+Follow these 6 steps whenever asked to build pending `[ ]` scenarios from `SCENE_CATALOG.md` OR add a brand-new scenario (61+):
+
+1. **Read or Append to `SCENE_CATALOG.md`:**
+   - If implementing existing catalog items, read their row(s) in `SCENE_CATALOG.md`.
+   - If the user asks for a brand-new scenario not yet in `SCENE_CATALOG.md`, first append a new numbered row under the matching Pillar (or "Custom & Regional Extensions") using the template at the bottom of `SCENE_CATALOG.md`.
+2. **Ensure All Schemas Exist (`src/schemas/`):**
+   - Check every message format needed by the scenario's Default Chain and Mutator branches.
+   - If a format is missing from `src/schemas/index.ts`, create its schema file under `src/schemas/iso20022/`, `src/schemas/card/`, or `src/schemas/crossrail/` and register it in `SCHEMA_REGISTRY`.
+3. **Create the Scenario Module (`src/scenarios/pillar<N>/s<NN>_<short_name>.ts`):**
+   - Export a `ScenarioDefinition` matching the number, `slug`, `pillar`, and `title` in `SCENE_CATALOG.md`.
+   - Populate `controls` matching the **Mutators / Interactive Options** column in `SCENE_CATALOG.md`.
+   - Implement `buildActors(inputs, options)` with realistic identifiers (BIC/IBAN/MID/TID) and starting balances. Use `track: 'COVER'` when rendering parallel liquidity corridors (e.g., `pacs.009 COV`).
+   - Implement `buildHops(inputs, options)` with `elapsedTime`, `ledgerDeltas` (`holdDelta` vs `settledDelta`), `fieldOverrides` tagged with `lineage` (`'BORN' | 'CARRIED' | 'TRANSFORMED' | 'STRIPPED'`), and `strippedFromPrevious` notices at trust boundaries.
+4. **Register in Barrel (`src/scenarios/index.ts`):**
+   - Import the new `ScenarioDefinition` and insert it into `SCENARIO_LIST` in ascending `number` order.
+5. **Verify Compilation & Catalog Integrity:**
+   - Run `npm run build` (and `npm run verify` if `src/engine/validateCatalog.ts` is installed). Fix all TypeScript or missing `formatId` / `actorId` issues.
+6. **Update Progress in `SCENE_CATALOG.md`:**
+   - Flip the completed scenario checkbox from `- [ ]` to `- [x]` in `SCENE_CATALOG.md`.
+
+## 4. Visual Color Grammar (Keep Consistent in UI Components)
+- Obsidian Dark Canvas: `#0B0F19` (with Light Mode toggle)
+- `pain` / Customer & Edge Initiation: Indigo `#6366F1`
+- `pacs` / Interbank Clearing & Settlement: Emerald `#10B981`
+- `camt` & `remt` / Ledger Reporting & Investigations: Amber `#F59E0B`
+- `iso8583` & `iso20022-card` / Card & ATM Switch: Magenta `#D946EF`
+- `api-json` / Open Banking & Webhooks: Violet `#8B5CF6`
+- `acmt`, `blmt`, `reda`, `auth` / Accounts, Loans, Directories, Regulatory: Sky/Teal `#0EA5E9`
+- Exceptions, Rejects, Bounces & Reversals (`isException: true`): Coral Red `#F43F5E`
