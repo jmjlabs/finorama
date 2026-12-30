@@ -12,7 +12,10 @@ export const IN_NPCI_NACH: RailDefinition = {
   speedBadge: 'Bulk / EMI',
   syntaxBadge: 'ISO 20022 XML',
   supportedArchetypes: ['BATCH_ACH', 'DIRECT_DEBIT'],
-  supportedScenarioNumbers: [2, 6, 7, 14, 15],
+  supportedScenarioNumbers: [1, 2, 6, 7, 8, 14, 15],
+  scenarioTitleOverrides: {
+    1: 'NACH Direct Credit Settlement Entry',
+  },
   defaultCurrency: 'INR',
   accountIdLabel: '20-Char UMRN + IFSC + Account',
   csmActorOverride: { name: 'NPCI NACH', role: 'Automated Clearing House', identifier: 'NPCINACH' },

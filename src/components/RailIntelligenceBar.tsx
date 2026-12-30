@@ -1,16 +1,23 @@
-import { ChevronDown, ChevronUp, Globe, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Globe, Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import type { ComparisonRailEntry } from '../engine/ecosystemNavigator';
+import type { ComparisonRailEntry, OtherDomainRailEntry } from '../engine/ecosystemNavigator';
 import type { CountryCode, RailDefinition } from '../types/rails';
 
 interface RailIntelligenceBarProps {
   isMobile?: boolean;
-  drawerOpen?: boolean;
   countryCode: CountryCode;
   countryName: string;
+  scenarioNumber: number;
   rail: RailDefinition;
-  sameCountryComparisons: ComparisonRailEntry[];
+  railMechanicsSubtitle?: string;
+  compatibleRails: RailDefinition[];
+  otherDomainRails: OtherDomainRailEntry[];
   otherEcosystemComparisons: ComparisonRailEntry[];
+  pendingSwitch: OtherDomainRailEntry | null;
+  onSelectCompatibleRail: (railId: string) => void;
+  onRequestOtherDomainRail: (entry: OtherDomainRailEntry) => void;
+  onConfirmOtherDomainSwitch: (entry: OtherDomainRailEntry) => void;
+  onDismissPendingSwitch: () => void;
   onJumpToComparison: (country: CountryCode, railId: string) => void;
 }
 
@@ -23,64 +30,85 @@ const DELTA_STYLE: Record<string, string> = {
 };
 
 export function RailIntelligenceBar({
-  isMobile = false, drawerOpen = true, countryCode, countryName, rail,
-  sameCountryComparisons, otherEcosystemComparisons, onJumpToComparison,
+  isMobile = false, countryName, scenarioNumber, rail, railMechanicsSubtitle,
+  compatibleRails, otherDomainRails, otherEcosystemComparisons, pendingSwitch,
+  onSelectCompatibleRail, onRequestOtherDomainRail, onConfirmOtherDomainSwitch, onDismissPendingSwitch, onJumpToComparison,
 }: RailIntelligenceBarProps) {
-  const [panel, setPanel] = useState<'none' | 'compare' | 'details'>('none');
-  const toggle = (target: 'compare' | 'details') => setPanel((p) => (p === target ? 'none' : target));
-
-  const visibleSameCountry = !isMobile && drawerOpen ? [] : sameCountryComparisons;
-  const hasCompare = visibleSameCountry.length > 0 || otherEcosystemComparisons.length > 0;
-
-  if (isMobile && panel === 'none') {
-    return (
-      <button type="button" onClick={() => setPanel('compare')} className="flex w-full items-center justify-between border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-3 py-1.5 text-left text-[10.5px] text-[var(--fin-text-muted)]">
-        <span className="truncate"><strong className="text-indigo-400">⚡ {rail.speedBadge}</strong> · {rail.syntaxBadge} · Tap to compare rails</span>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
-      </button>
-    );
-  }
+  const [panel, setPanel] = useState<'none' | 'other' | 'compare' | 'details'>('none');
+  const toggle = (target: 'other' | 'compare' | 'details') => setPanel((p) => (p === target ? 'none' : target));
 
   return (
-    <div className="shrink-0 border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-3 py-1 text-[10.5px]">
+    <div className="shrink-0 border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-3 py-1.5 text-[10.5px]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 rounded bg-indigo-500/20 px-1.5 py-0.5 font-semibold text-indigo-400">
-            <Sparkles className="h-3 w-3" /> {rail.shortLabel}
-          </span>
-          <span className="truncate text-[var(--fin-text-muted)]"><strong className="text-[var(--fin-text)]">{rail.operator}</strong></span>
-          <span className="text-[var(--fin-text-muted)]">·</span>
-          <span className="text-[var(--fin-text)]">{rail.speedBadge}</span>
-          <span className="text-[var(--fin-text-muted)]">·</span>
-          <span className="font-mono text-indigo-400">{rail.syntaxBadge}</span>
+          <span className="font-semibold text-[var(--fin-text-muted)]">Run #{String(scenarioNumber).padStart(2, '0')} on:</span>
+          {compatibleRails.map((r) => {
+            const active = r.railId === rail.railId;
+            return (
+              <button key={r.railId} type="button" onClick={() => onSelectCompatibleRail(r.railId)} className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${active ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300' : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
+                {active ? '● ' : ''}{r.shortLabel} <span className="opacity-70">· {r.speedBadge}</span>
+              </button>
+            );
+          })}
+
+          {railMechanicsSubtitle && (
+            <span className="rounded bg-indigo-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-indigo-300">
+              {railMechanicsSubtitle}
+            </span>
+          )}
+
+          {otherDomainRails.length > 0 && (
+            <button type="button" onClick={() => toggle('other')} className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--fin-border)] px-2 py-0.5 text-[9.5px] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]">
+              Other {countryName.split(' ')[0]} Rails ({otherDomainRails.length})
+              {panel === 'other' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            </button>
+          )}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
-          {hasCompare && (
-            <button type="button" onClick={() => toggle('compare')} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${panel === 'compare' ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
-              <Globe className="h-3 w-3" /> Compare Other Countries
+          {otherEcosystemComparisons.length > 0 && (
+            <button type="button" onClick={() => toggle('compare')} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${panel === 'compare' ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
+              <Globe className="h-3 w-3" /> {!isMobile && 'Compare Other Countries'}
               {panel === 'compare' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
             </button>
           )}
-          <button type="button" onClick={() => toggle('details')} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition ${panel === 'details' ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-300' : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
-            Why this rail is different
+          <button type="button" onClick={() => toggle('details')} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${panel === 'details' ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-300' : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
+            <Sparkles className="h-3 w-3" /> {!isMobile && 'Why different'}
             {panel === 'details' ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
           </button>
         </div>
       </div>
 
-      {panel === 'compare' && hasCompare && (
+      {panel === 'other' && otherDomainRails.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--fin-border)]/70 pt-1.5 text-[10px]">
-          {visibleSameCountry.length > 0 && (
-            <>
-              <span className="text-[var(--fin-text-muted)]">Also in {countryCode === 'GLOBAL' ? 'Global' : countryName.split(' ')[0]}:</span>
-              {visibleSameCountry.map((entry) => (
-                <button key={`${entry.country}:${entry.rail.railId}`} type="button" onClick={() => { onJumpToComparison(entry.country, entry.rail.railId); setPanel('none'); }} className="rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-400 hover:bg-emerald-500/20">
-                  {entry.rail.shortLabel}
-                </button>
-              ))}
-            </>
-          )}
+          <span className="text-[var(--fin-text-muted)]">Different mechanism (prompts before switching):</span>
+          {otherDomainRails.map((entry) => (
+            <button key={entry.rail.railId} type="button" onClick={() => { onRequestOtherDomainRail(entry); setPanel('none'); }} className="rounded-full border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2 py-0.5 text-[var(--fin-text-muted)] hover:border-amber-500/50 hover:text-amber-300">
+              {entry.rail.shortLabel} <span className="opacity-65">→ #{String(entry.suggestedScenarioNumber).padStart(2, '0')}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {pendingSwitch && (
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[10.5px]">
+          <span className="text-amber-200">
+            <strong>{pendingSwitch.rail.shortLabel}:</strong> {pendingSwitch.reason}.
+          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button type="button" onClick={() => onConfirmOtherDomainSwitch(pendingSwitch)} className="inline-flex items-center gap-1 rounded-md bg-amber-500 px-2.5 py-1 text-[10px] font-semibold text-slate-950 hover:bg-amber-400">
+              Switch to #{String(pendingSwitch.suggestedScenarioNumber).padStart(2, '0')} ({pendingSwitch.suggestedTitle.slice(0, 26)}) on {pendingSwitch.rail.shortLabel} <ArrowRight className="h-3 w-3" />
+            </button>
+            <button type="button" onClick={onDismissPendingSwitch} className="rounded-md border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2 py-1 text-[10px] text-[var(--fin-text)]">
+              Stay on #{String(scenarioNumber).padStart(2, '0')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {panel === 'compare' && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--fin-border)]/70 pt-1.5 text-[10px]">
+          <span className="text-[var(--fin-text-muted)]">Compare #{String(scenarioNumber).padStart(2, '0')} across countries:</span>
           {otherEcosystemComparisons.map((entry) => (
             <button key={`${entry.country}:${entry.rail.railId}`} type="button" onClick={() => { onJumpToComparison(entry.country, entry.rail.railId); setPanel('none'); }} className="rounded-full border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2 py-0.5 font-medium text-[var(--fin-text)] hover:border-indigo-500/60">
               {entry.flagEmoji} {entry.rail.shortLabel}
@@ -92,15 +120,11 @@ export function RailIntelligenceBar({
       {panel === 'details' && (
         <div className="mt-1.5 space-y-1.5 border-t border-[var(--fin-border)]/70 pt-1.5 pb-0.5">
           <div className="text-[10.5px] text-[var(--fin-text-muted)]">
-            <strong className="text-[var(--fin-text)]">{rail.name}</strong> · {rail.settlementModel} · {rail.rulebookVersion}
+            <strong className="text-[var(--fin-text)]">{rail.operator}</strong> · {rail.settlementModel} · {rail.rulebookVersion}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
-            {rail.featuresBrought.map((feat) => (
-              <span key={feat.badge} title={`${feat.title}: ${feat.explanation}`} className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">✓ {feat.badge}</span>
-            ))}
-            {rail.messageChanges.map((delta) => (
-              <span key={delta.target} title={delta.detail} className={`rounded-full border px-2 py-0.5 font-mono text-[9.5px] ${DELTA_STYLE[delta.changeType] ?? ''}`}>{delta.target}</span>
-            ))}
+            {rail.featuresBrought.map((feat) => <span key={feat.badge} title={`${feat.title}: ${feat.explanation}`} className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">✓ {feat.badge}</span>)}
+            {rail.messageChanges.map((delta) => <span key={delta.target} title={delta.detail} className={`rounded-full border px-2 py-0.5 font-mono text-[9.5px] ${DELTA_STYLE[delta.changeType] ?? ''}`}>{delta.target}</span>)}
           </div>
         </div>
       )}

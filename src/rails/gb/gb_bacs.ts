@@ -13,8 +13,9 @@ export const GB_PAYUK_BACS: RailDefinition = {
   speedBadge: '3-Working-Day Cycle',
   syntaxBadge: 'STD18 100/106-Char',
   supportedArchetypes: ['BATCH_ACH', 'DIRECT_DEBIT', 'POST_PAYMENT_EXCEPTION'],
-  supportedScenarioNumbers: [2, 6, 7, 8, 14, 15],
+  supportedScenarioNumbers: [1, 2, 6, 7, 8, 14, 15],
   scenarioTitleOverrides: {
+    1: '3-Day Bacs Direct Credit (Code 99)',
     2: 'UK Bacs Direct Credit (3-Day Payroll & Supplier Run — Code 99)',
     6: 'UK Bacs Direct Debit (AUDDIS Mandate & 3-Day Pull — Code 01/17)',
     7: 'Bacs Input Validation & AUDDIS Mandate Lodgement Rejection',

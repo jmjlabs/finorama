@@ -13,9 +13,9 @@ export const IN_RBI_NEFT: RailDefinition = {
   speedBadge: '30m DNS Batch',
   syntaxBadge: 'SFMS IFN 298',
   supportedArchetypes: ['INSTANT_PUSH', 'BATCH_ACH', 'POST_PAYMENT_EXCEPTION', 'HIGH_VALUE_RTGS'],
-  supportedScenarioNumbers: [1, 2, 7, 8, 11],
+  supportedScenarioNumbers: [1, 2, 7, 8, 9, 11],
   scenarioTitleOverrides: {
-    1: 'NEFT Transfer Across 30-Min RBI Batch',
+    1: '30-Min RBI DNS Batch',
     2: 'Corporate Bulk Salary NEFT Run',
   },
   defaultCurrency: 'INR',

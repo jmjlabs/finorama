@@ -12,7 +12,10 @@ export const EU_TARGET_T2: RailDefinition = {
   speedBadge: 'ECB RTGS',
   syntaxBadge: 'ISO 20022 XML',
   supportedArchetypes: ['HIGH_VALUE_RTGS', 'TREASURY_EBAM_REG'],
-  supportedScenarioNumbers: [12, 17, 18, 19, 20, 52, 53, 54, 55, 56, 58],
+  supportedScenarioNumbers: [1, 7, 8, 12, 17, 18, 19, 20, 52, 53, 54, 55, 56, 58],
+  scenarioTitleOverrides: {
+    1: 'Urgent High-Value EUR RTGS (T2)',
+  },
   defaultCurrency: 'EUR',
   accountIdLabel: 'BIC + DCA (Dedicated Cash Account)',
   csmActorOverride: { name: 'Eurosystem T2', role: 'ECB RTGS / CLM', identifier: 'TRGTXE2MXXX' },

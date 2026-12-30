@@ -13,9 +13,9 @@ export const GB_BOE_CHAPS: RailDefinition = {
   speedBadge: 'Gross RTGS',
   syntaxBadge: 'ISO 20022 XML',
   supportedArchetypes: ['HIGH_VALUE_RTGS', 'TREASURY_EBAM_REG'],
-  supportedScenarioNumbers: [1, 12, 17, 21, 53],
+  supportedScenarioNumbers: [1, 7, 8, 9, 11, 12, 17, 21, 53],
   scenarioTitleOverrides: {
-    1: 'High-Value CHAPS Property / Same-Day Wire',
+    1: 'Same-Day High-Value GBP RTGS (CHAPS)',
   },
   defaultCurrency: 'GBP',
   accountIdLabel: '6-Digit Sort Code / IBAN',

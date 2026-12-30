@@ -12,7 +12,7 @@ export const IN_NPCI_UPI: RailDefinition = {
   speedBadge: '~2s Instant',
   syntaxBadge: 'NPCI XML',
   supportedArchetypes: ['INSTANT_PUSH', 'REQUEST_TO_PAY', 'CROSS_RAIL_BRIDGE'],
-  supportedScenarioNumbers: [1, 5, 7, 11, 16, 44, 45],
+  supportedScenarioNumbers: [1, 5, 7, 8, 11, 16, 44, 45],
   defaultCurrency: 'INR',
   accountIdLabel: 'VPA (@okhdfc) / IFSC + Account',
   csmActorOverride: { name: 'NPCI UPI Switch', role: 'Central UPI Hub', identifier: 'NPCIINBB' },
@@ -108,16 +108,16 @@ export const IN_RBI_RTGS: RailDefinition = {
   speedBadge: '₹2L+ Gross',
   syntaxBadge: 'ISO 20022 XML',
   supportedArchetypes: ['INSTANT_PUSH', 'HIGH_VALUE_RTGS', 'TREASURY_EBAM_REG'],
-  supportedScenarioNumbers: [1, 8, 12, 17, 20, 53],
+  supportedScenarioNumbers: [1, 7, 8, 9, 11, 12, 17, 20, 53],
   scenarioTitleOverrides: {
-    1: 'High-Value Customer RTGS Transfer (₹2L+)',
+    1: '₹2L+ Real-Time Gross Settlement (min floor)',
   },
   defaultCurrency: 'INR',
   accountIdLabel: '11-Char IFSC + Account',
   csmActorOverride: { name: 'RBI RTGS', role: 'Reserve Bank of India', identifier: 'RBISINBBXXX' },
   includeBahOverride: true,
   featuresBrought: [
-    { badge: '₹2L Min Floor', title: 'High-Value Lane', explanation: 'Designed for large irrevocable INR settlements (≥ ₹2,00,000).' },
+    { badge: '₹2L Min Floor', title: 'High-Value Lane', explanation: 'Production RBI RTGS enforces a ₹2,00,000 minimum floor.' },
     { badge: 'IFSC Routing', title: '11-Char Member IDs', explanation: 'Routes directly using Indian Financial System Codes.' },
   ],
   messageChanges: [

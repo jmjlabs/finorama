@@ -12,7 +12,7 @@ export const IN_NPCI_IMPS: RailDefinition = {
   speedBadge: 'Instant 24×7',
   syntaxBadge: 'IMPS XML',
   supportedArchetypes: ['INSTANT_PUSH', 'POST_PAYMENT_EXCEPTION'],
-  supportedScenarioNumbers: [1, 7, 8, 10, 11],
+  supportedScenarioNumbers: [1, 7, 8, 9, 10, 11],
   defaultCurrency: 'INR',
   accountIdLabel: 'IFSC + Account (P2A) / Mobile + MMID (P2P)',
   csmActorOverride: { name: 'NPCI IMPS Switch', role: 'Central IMPS Hub', identifier: 'NPCIIMPS' },

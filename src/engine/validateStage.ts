@@ -2,6 +2,9 @@ import { RAIL_REGISTRY } from '../rails';
 import { SCENARIO_LIST } from '../scenarios';
 import { SCHEMA_REGISTRY } from '../schemas';
 import type { ActorNode, TransactionInputs } from '../types/simulator';
+import { partitionRailsForScenario, resolveEcosystemSelection, resolveRailSelection } from './ecosystemNavigator';
+import { dispatchPayloadSynthesis } from './payloadDispatcher';
+import { applyCountryAndRailToFlow, getEffectiveSchema } from './railResolver';
 import { resolveScreenPeek } from './screenPeekResolver';
 import { extractStoryEnvelopeFacts } from './storyEnvelopeExtractor';
 import { resolveSwimlaneBounds } from './trustZoneResolver';
@@ -97,6 +100,49 @@ export function validateStageOverlays(
     const encoded = encodeUrlState({ slug: '01-instant-domestic-push', hop: 2, mode, opts: {}, fields: [] });
     const decoded = decodeUrlState(encoded, '01-instant-domestic-push');
     if (decoded.mode !== mode) errs.push(`urlState round-trip failed for mode=${mode} (got ${decoded.mode}).`);
+  }
+
+  // Verify sticky #01 across compatible rails for IN, US, EU, GB
+  const expectedCompat: Record<string, string[]> = {
+    IN: ['IN_NPCI_UPI', 'IN_NPCI_IMPS', 'IN_RBI_NEFT', 'IN_RBI_RTGS', 'IN_NPCI_NACH'],
+    US: ['US_FEDNOW', 'US_TCH_RTP', 'US_NACHA_ACH', 'US_FEDWIRE'],
+    EU: ['EU_SEPA_SCT_INST', 'EU_SEPA_SCT', 'EU_TARGET_T2'],
+    GB: ['GB_FASTER_PAYMENTS', 'GB_PAYUK_BACS', 'GB_BOE_CHAPS'],
+  };
+  const s01 = SCENARIO_LIST.find((s) => s.number === 1)!;
+  for (const [cc, ids] of Object.entries(expectedCompat)) {
+    const { compatibleRails } = partitionRailsForScenario(cc, 1);
+    const compatIds = new Set(compatibleRails.map((r) => r.railId));
+    for (const rid of ids) {
+      if (!compatIds.has(rid)) errs.push(`Sticky #01 missing compatible rail "${rid}" in ${cc}.`);
+      const sel = resolveRailSelection(rid, 1, cc);
+      if (sel.scenarioNumber !== 1) errs.push(`Sticky #01 mutated to #${sel.scenarioNumber} on ${rid}.`);
+      const { hops, effectiveInputs } = applyCountryAndRailToFlow({ countryCode: cc, rail: sel.rail, scenario: s01, inputs: makeInputs(s01.defaultInputs), options: {} });
+      for (const hop of hops) {
+        const { schema, forbiddenIds } = getEffectiveSchema(SCHEMA_REGISTRY[hop.formatId], sel.rail, hop.formatId);
+        const out = dispatchPayloadSynthesis(schema, hop, effectiveInputs, new Set(), forbiddenIds);
+        if (!out.rawText.trim()) errs.push(`Empty #01 payload on (${cc}, ${rid}, ${hop.formatId}).`);
+      }
+    }
+  }
+
+  // Verify IN -> US -> EU -> GB -> BR preserves #01 and #06
+  for (const targetNum of [1, 6]) {
+    for (const cc of ['IN', 'US', 'EU', 'GB', 'BR']) {
+      const res = resolveEcosystemSelection(cc, targetNum);
+      if (res.scenarioNumber !== targetNum || !res.keptScenario) {
+        errs.push(`Country switch to ${cc} dropped sticky scenario #${targetNum}.`);
+      }
+    }
+  }
+
+  // Verify IN #01 otherDomainRails has AutoPay, RuPay/NFS, SWIFT with suggestions
+  const { otherDomainRails } = partitionRailsForScenario('IN', 1);
+  for (const otherId of ['IN_NPCI_UPI_AUTOPAY', 'IN_NPCI_RUPAY_NFS', 'GLOBAL_SWIFT_CBPR']) {
+    const entry = otherDomainRails.find((o) => o.rail.railId === otherId);
+    if (!entry || !entry.reason || !entry.suggestedScenarioNumber) {
+      errs.push(`IN #01 missing well-formed otherDomainRails entry "${otherId}".`);
+    }
   }
 
   return errs;

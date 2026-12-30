@@ -48,7 +48,7 @@ export const US_FEDWIRE: RailDefinition = {
   speedBadge: 'Gross RTGS',
   syntaxBadge: 'ISO 20022 XML',
   supportedArchetypes: ['HIGH_VALUE_RTGS', 'CROSS_BORDER_WIRE', 'TREASURY_EBAM_REG'],
-  supportedScenarioNumbers: [1, 8, 9, 10, 12, 17, 52, 53],
+  supportedScenarioNumbers: [1, 7, 8, 9, 10, 12, 17, 52, 53],
   defaultCurrency: 'USD',
   accountIdLabel: 'ABA Routing + IMAD/OMAD',
   csmActorOverride: { name: 'Fedwire RTGS', role: 'Fed Reserve High-Value', identifier: 'FRNYUS33XXX' },
@@ -80,7 +80,10 @@ export const US_NACHA_ACH: RailDefinition = {
   speedBadge: '1-2d Batch',
   syntaxBadge: '94-Char ASCII',
   supportedArchetypes: ['BATCH_ACH', 'DIRECT_DEBIT'],
-  supportedScenarioNumbers: [2, 6, 7, 8, 14, 15, 43],
+  supportedScenarioNumbers: [1, 2, 6, 7, 8, 9, 14, 15, 43],
+  scenarioTitleOverrides: {
+    1: '1–2 Day / Same-Day ACH Credit (Code 22)',
+  },
   defaultCurrency: 'USD',
   accountIdLabel: '9-Digit ABA + Account',
   csmActorOverride: { name: 'FedACH / EPN', role: 'ACH Operator', identifier: '021000021' },
@@ -102,6 +105,26 @@ export const US_NACHA_ACH: RailDefinition = {
     { changeType: 'FORMAT_SWAP', target: 'pacs.008 → nacha.ach.file', detail: 'Replaces XML hierarchy with positional 94-column ASCII lines.' },
     { changeType: 'FIELD_LOCKED', target: 'TxCode = 22 / 27', detail: '22 credits checking; 27 debits checking.' },
   ],
+  transformFlow: ({ scenario, inputs, actors, hops }) => {
+    if (scenario.number !== 1) return { actors, hops };
+    const cents = String(Math.round(inputs.amount * 100)).padStart(10, '0');
+    return {
+      actors,
+      hops: hops.map((h) =>
+        h.formatId === 'nacha.ach.file'
+          ? {
+              ...h,
+              badgeText: 'NACHA 94-ch (22)',
+              fieldOverrides: [
+                { fieldId: 'r6_txcd', value: '22', lineage: 'TRANSFORMED', fromLabel: 'pacs.008 Credit Transfer' },
+                { fieldId: 'r6_amt', value: cents, lineage: 'TRANSFORMED', fromLabel: `USD ${inputs.amount.toFixed(2)} → cents` },
+                { fieldId: 'r6_name', value: inputs.receiverName.toUpperCase().slice(0, 22), lineage: 'CARRIED' },
+              ],
+            }
+          : h
+      ),
+    };
+  },
 };
 
 export const US_TCH_RTP: RailDefinition = {
@@ -116,7 +139,7 @@ export const US_TCH_RTP: RailDefinition = {
   speedBadge: '$10M Instant',
   syntaxBadge: 'ISO 20022 XML',
   supportedArchetypes: ['INSTANT_PUSH', 'REQUEST_TO_PAY', 'POST_PAYMENT_EXCEPTION'],
-  supportedScenarioNumbers: [1, 5, 7, 9, 13, 16],
+  supportedScenarioNumbers: [1, 5, 7, 8, 9, 13, 16],
   defaultCurrency: 'USD',
   accountIdLabel: 'ABA Routing (USABA) + Account',
   csmActorOverride: { name: 'TCH RTP Network', role: 'Private Real-Time CSM', identifier: '021200339' },
