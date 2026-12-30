@@ -21,6 +21,8 @@ interface ControlDeckProps {
   readingDepth: ReadingDepth;
   countryCode: CountryCode;
   ecosystemRails: RailDefinition[];
+  compatibleRails?: RailDefinition[];
+  otherDomainRails?: RailDefinition[];
   activeRail: RailDefinition;
   altFormatLabel?: string;
   onToggleDrawer: () => void;
@@ -36,7 +38,7 @@ interface ControlDeckProps {
 
 export function ControlDeck({
   isMobile = false, scenario, displayTitle, inputs, options, inputsEdited, theme, readingDepth,
-  countryCode, ecosystemRails, activeRail, altFormatLabel, onToggleDrawer, onChangeReadingDepth,
+  countryCode, ecosystemRails, compatibleRails, otherDomainRails, activeRail, altFormatLabel, onToggleDrawer, onChangeReadingDepth,
   onChangeCountry, onChangeRail, onChangeAltFormat, onToggleTheme, onChangeInput, onChangeOption, onReset,
 }: ControlDeckProps) {
   const [customizeOpen, setCustomizeOpen] = useState(false);
@@ -57,7 +59,10 @@ export function ControlDeck({
     return (
       <MobileControlBar
         scenario={scenario} displayTitle={displayTitle} countryCode={countryCode} orderedCountries={orderedCountries}
-        activeCountry={activeCountry} ecosystemRails={ecosystemRails} activeRail={activeRail} altFormatLabel={altFormatLabel}
+        activeCountry={activeCountry}
+        compatibleRails={compatibleRails ?? ecosystemRails}
+        otherDomainRails={otherDomainRails ?? []}
+        activeRail={activeRail} altFormatLabel={altFormatLabel}
         inputs={inputs} options={options} theme={theme} readingDepth={readingDepth} copied={copied}
         activeWhatIfCount={activeWhatIfCount} tuneOpen={tuneOpen} onSetTuneOpen={setTuneOpen}
         onToggleDrawer={onToggleDrawer} onChangeCountry={onChangeCountry} onChangeRail={onChangeRail}

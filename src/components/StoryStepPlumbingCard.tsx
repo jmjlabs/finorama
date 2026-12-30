@@ -1,5 +1,5 @@
-import { Building2, Landmark, Wallet } from 'lucide-react';
-import { useRef } from 'react';
+import { Building2, ChevronDown, ChevronUp, Landmark, Wallet } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { deriveHopLaymanLabel } from '../engine/laymanDecorator';
 import type { HopPlumbingDetails } from '../engine/settlementPlumbingResolver';
 import type { ActorNode, MessageSchemaDef, TransactionHop } from '../types/simulator';
@@ -20,6 +20,7 @@ export function StoryStepPlumbingCard({
   actors, hop, schema, hopIndex, hopCount, plumbing, compact = false, onStep, onDecodeTerm,
 }: StoryStepPlumbingCardProps) {
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const [plumbingOpen, setPlumbingOpen] = useState(true);
   const label = deriveHopLaymanLabel(hop, schema, actors);
 
   return (
@@ -64,14 +65,19 @@ export function StoryStepPlumbingCard({
         <p className="mt-1 text-[11px] leading-relaxed text-[var(--fin-text-muted)]">{plumbing.operationalDetail}</p>
 
         <div className="mt-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2.5 text-[10.5px]">
-          <div className="mb-1 flex items-center gap-1.5 font-semibold text-amber-300">
-            <Landmark className="h-3.5 w-3.5 shrink-0" />
-            Behind-the-Scenes Settlement Plumbing
-          </div>
-          <div className="space-y-1 text-[var(--fin-text-muted)]">
-            <p><strong className="text-[var(--fin-text)]">Where Accounts Live:</strong> {plumbing.settlementAccountWhere}</p>
-            <p><strong className="text-[var(--fin-text)]">How Banks Settle:</strong> {plumbing.howBanksActuallySettle}</p>
-          </div>
+          <button type="button" onClick={() => setPlumbingOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 font-semibold text-amber-300">
+            <span className="inline-flex items-center gap-1.5">
+              <Landmark className="h-3.5 w-3.5 shrink-0" />
+              Behind-the-Scenes Settlement Plumbing
+            </span>
+            {plumbingOpen ? <ChevronUp className="h-3.5 w-3.5 shrink-0" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
+          </button>
+          {plumbingOpen && (
+            <div className="mt-1.5 space-y-1 text-[var(--fin-text-muted)]">
+              <p><strong className="text-[var(--fin-text)]">Where Accounts Live:</strong> {plumbing.settlementAccountWhere}</p>
+              <p><strong className="text-[var(--fin-text)]">How Banks Settle:</strong> {plumbing.howBanksActuallySettle}</p>
+            </div>
+          )}
         </div>
       </div>
 

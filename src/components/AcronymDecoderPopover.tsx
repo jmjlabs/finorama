@@ -21,7 +21,7 @@ export function AcronymDecoderPopover({ term, onClose, onSelectTerm }: AcronymDe
       aria-label="Payment Jargon & Acronym Decoder"
     >
       <div
-        className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-[var(--fin-border)] bg-[var(--fin-surface)] p-4 text-[var(--fin-text)] shadow-2xl safe-area-pb sm:rounded-xl"
+        className="fixed inset-x-3 bottom-20 z-50 max-h-[68dvh] overflow-y-auto rounded-2xl border border-[var(--fin-border)] bg-[var(--fin-surface)] p-4 text-[var(--fin-text)] shadow-2xl sm:static sm:inset-auto sm:max-h-[85dvh] sm:w-full sm:max-w-lg sm:rounded-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[var(--fin-border)] pb-2.5">

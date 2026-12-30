@@ -10,7 +10,8 @@ interface MobileControlBarProps {
   countryCode: CountryCode;
   orderedCountries: CountryProfile[];
   activeCountry: CountryProfile;
-  ecosystemRails: RailDefinition[];
+  compatibleRails: RailDefinition[];
+  otherDomainRails: RailDefinition[];
   activeRail: RailDefinition;
   altFormatLabel?: string;
   inputs: TransactionInputs;
@@ -34,17 +35,25 @@ interface MobileControlBarProps {
 }
 
 export function MobileControlBar(props: MobileControlBarProps) {
-  const { scenario, displayTitle, countryCode, orderedCountries, activeCountry, ecosystemRails, activeRail, activeWhatIfCount, tuneOpen, onSetTuneOpen, onToggleDrawer, onChangeCountry, onChangeRail } = props;
+  const {
+    scenario, displayTitle, countryCode, orderedCountries, activeCountry, compatibleRails, otherDomainRails,
+    activeRail, readingDepth, activeWhatIfCount, tuneOpen, onSetTuneOpen, onToggleDrawer, onChangeCountry, onChangeRail, onChangeReadingDepth,
+  } = props;
+
   return (
     <header className="border-b border-[var(--fin-border)] bg-[var(--fin-surface)] px-2 py-1.5">
       <div className="flex items-center gap-1.5">
-        <button type="button" onClick={onToggleDrawer} className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2.5 text-[11px] font-semibold text-[var(--fin-text)]">
-          <Menu className="h-4 w-4 text-indigo-400" /> Flows
+        <button type="button" onClick={onToggleDrawer} className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 text-[11px] font-semibold text-[var(--fin-text)]" aria-label="Open flows">
+          <Menu className="h-4 w-4 text-indigo-400" />
         </button>
-        <button type="button" onClick={onToggleDrawer} className="min-h-11 min-w-0 flex-1 truncate rounded-lg border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2.5 text-left text-[11px] font-semibold text-[var(--fin-text)]">
+        <button type="button" onClick={onToggleDrawer} className="min-h-10 min-w-0 flex-1 truncate rounded-lg border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2 text-left text-[10.5px] font-semibold text-[var(--fin-text)]">
           {activeCountry?.flagEmoji} {activeRail.shortLabel} · #{String(scenario.number).padStart(2, '0')} {displayTitle}
         </button>
-        <button type="button" onClick={() => onSetTuneOpen(true)} className="relative inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 text-[11px] font-semibold text-amber-300">
+        <div className="flex shrink-0 rounded-full border border-indigo-500/40 bg-[var(--fin-bg)] p-0.5 text-[10px] font-semibold">
+          <button type="button" onClick={() => onChangeReadingDepth('simple')} className={`min-h-8 rounded-full px-2 ${readingDepth === 'simple' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}>📖</button>
+          <button type="button" onClick={() => onChangeReadingDepth('technical')} className={`min-h-8 rounded-full px-2 ${readingDepth === 'technical' ? 'bg-emerald-500 text-slate-950' : 'text-[var(--fin-text-muted)]'}`}>{'</>'}</button>
+        </div>
+        <button type="button" onClick={() => onSetTuneOpen(true)} className="relative inline-flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 text-[10.5px] font-semibold text-amber-300">
           <Zap className="h-3.5 w-3.5" /> Tune
           {activeWhatIfCount > 0 && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-[var(--fin-surface)]" />}
         </button>
@@ -56,17 +65,22 @@ export function MobileControlBar(props: MobileControlBarProps) {
           </button>
         ))}
         <span className="h-5 w-px shrink-0 bg-[var(--fin-border)]" />
-        {ecosystemRails.map((rail) => (
-          <button key={rail.railId} type="button" onClick={() => onChangeRail(rail.railId)} className={`min-h-9 shrink-0 rounded-full border px-2.5 text-[11px] font-medium ${rail.railId === activeRail.railId ? 'border-emerald-500/80 bg-emerald-500/20 text-emerald-300' : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)]'}`}>
+        {compatibleRails.map((rail) => (
+          <button key={rail.railId} type="button" onClick={() => onChangeRail(rail.railId)} className={`min-h-9 shrink-0 rounded-full border px-2.5 text-[11px] font-semibold ${rail.railId === activeRail.railId ? 'border-emerald-500/80 bg-emerald-500/20 text-emerald-300' : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)]'}`}>
             {rail.shortLabel}
+          </button>
+        ))}
+        {otherDomainRails.map((rail) => (
+          <button key={rail.railId} type="button" onClick={() => onChangeRail(rail.railId)} className="min-h-9 shrink-0 rounded-full border border-dashed border-[var(--fin-border)] bg-[var(--fin-bg)]/60 px-2.5 text-[10.5px] font-medium text-[var(--fin-text-muted)]">
+            {rail.shortLabel} ↗
           </button>
         ))}
       </div>
       {tuneOpen && (
         <MobileTuneSheet
           scenario={scenario} activeRail={activeRail} altFormatLabel={props.altFormatLabel}
-          inputs={props.inputs} options={props.options} theme={props.theme} readingDepth={props.readingDepth} copied={props.copied}
-          onClose={() => onSetTuneOpen(false)} onChangeReadingDepth={props.onChangeReadingDepth}
+          inputs={props.inputs} options={props.options} theme={props.theme} readingDepth={readingDepth} copied={props.copied}
+          onClose={() => onSetTuneOpen(false)} onChangeReadingDepth={onChangeReadingDepth}
           onChangeAltFormat={props.onChangeAltFormat} onChangeInput={props.onChangeInput} onChangeOption={props.onChangeOption}
           onCopyLink={props.onCopyLink} onToggleTheme={props.onToggleTheme} onReset={props.onReset}
         />
