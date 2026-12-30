@@ -3,7 +3,9 @@ import { SCENARIO_LIST } from '../scenarios';
 import { SCHEMA_REGISTRY } from '../schemas';
 import type { ActorNode, TransactionInputs } from '../types/simulator';
 import { resolveScreenPeek } from './screenPeekResolver';
+import { extractStoryEnvelopeFacts } from './storyEnvelopeExtractor';
 import { resolveSwimlaneBounds } from './trustZoneResolver';
+import { decodeUrlState, encodeUrlState } from './urlState';
 
 export function validateStageOverlays(
   makeInputs: (d: Partial<TransactionInputs>) => TransactionInputs
@@ -82,8 +84,19 @@ export function validateStageOverlays(
         if (!res.leftScreen.screenToast.trim() || !res.rightScreen.screenToast.trim()) {
           errs.push(`ScreenPeek empty toast on #${sc.number} hop ${i} (${JSON.stringify(opts)}).`);
         }
+        const env = extractStoryEnvelopeFacts({ hop: hops[i], schema: SCHEMA_REGISTRY[hops[i].formatId], actors, inputs });
+        if (env.facts.length < 4 || env.facts.some((f) => !f.value.trim())) {
+          errs.push(`StoryEnvelope invalid on #${sc.number} hop ${i} (${JSON.stringify(opts)}).`);
+        }
       }
     }
+  }
+
+  // Verify urlState round-trips mode=story and mode=tech
+  for (const mode of ['story', 'tech'] as const) {
+    const encoded = encodeUrlState({ slug: '01-instant-domestic-push', hop: 2, mode, opts: {}, fields: [] });
+    const decoded = decodeUrlState(encoded, '01-instant-domestic-push');
+    if (decoded.mode !== mode) errs.push(`urlState round-trip failed for mode=${mode} (got ${decoded.mode}).`);
   }
 
   return errs;

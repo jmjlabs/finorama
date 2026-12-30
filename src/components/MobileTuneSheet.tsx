@@ -40,8 +40,8 @@ export function MobileTuneSheet({
           <div>
             <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--fin-text-muted)]">Reading Mode</div>
             <div className="grid grid-cols-2 gap-1 rounded-lg bg-[var(--fin-bg)] p-1">
-              <button type="button" onClick={() => onChangeReadingDepth('simple')} className={`min-h-10 rounded-md font-medium ${readingDepth === 'simple' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}>Simple Story</button>
-              <button type="button" onClick={() => onChangeReadingDepth('technical')} className={`min-h-10 rounded-md font-medium ${readingDepth === 'technical' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}>Full Technical</button>
+              <button type="button" onClick={() => onChangeReadingDepth('simple')} className={`min-h-10 rounded-md font-medium ${readingDepth === 'simple' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}>📖 Story View</button>
+              <button type="button" onClick={() => onChangeReadingDepth('technical')} className={`min-h-10 rounded-md font-medium ${readingDepth === 'technical' ? 'bg-emerald-500 text-slate-950' : 'text-[var(--fin-text-muted)]'}`}>{'</>'} Technical Wire</button>
             </div>
           </div>
 

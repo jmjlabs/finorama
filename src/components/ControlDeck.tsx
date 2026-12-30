@@ -141,20 +141,20 @@ export function ControlDeck({
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="flex rounded-md border border-[var(--fin-border)] bg-[var(--fin-bg)] p-0.5 text-[10.5px]">
+          <div className="flex rounded-full border border-indigo-500/40 bg-[var(--fin-bg)] p-0.5 text-[11px] font-semibold">
             <button
               type="button"
               onClick={() => onChangeReadingDepth('simple')}
-              className={`rounded px-2 py-0.5 font-medium transition ${readingDepth === 'simple' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}
+              className={`rounded-full px-3 py-1 transition ${readingDepth === 'simple' ? 'bg-indigo-500 text-white shadow-sm' : 'text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}
             >
-              Simple Story
+              📖 Story View
             </button>
             <button
               type="button"
               onClick={() => onChangeReadingDepth('technical')}
-              className={`rounded px-2 py-0.5 font-medium transition ${readingDepth === 'technical' ? 'bg-indigo-500 text-white' : 'text-[var(--fin-text-muted)]'}`}
+              className={`rounded-full px-3 py-1 transition ${readingDepth === 'technical' ? 'bg-emerald-500 text-slate-950 shadow-sm' : 'text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}
             >
-              Full Technical
+              {'</>'} Technical Wire
             </button>
           </div>
           <button type="button" onClick={handleCopyLink} className="inline-flex items-center gap-1 rounded-md border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-1 text-[10.5px] text-[var(--fin-text)]">

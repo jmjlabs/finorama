@@ -1,8 +1,11 @@
+export type AppViewMode = 'story' | 'tech';
+
 export interface DecodedUrlState {
   slug: string;
   hop: number;
   opts: Record<string, string>;
   fields: string[];
+  mode?: AppViewMode;
   country?: string;
   rail?: string;
   altFmt?: string;
@@ -12,6 +15,7 @@ export function encodeUrlState(state: DecodedUrlState): string {
   const params = new URLSearchParams();
   params.set('s', state.slug);
   params.set('hop', String(state.hop));
+  params.set('mode', state.mode ?? 'story');
 
   if (state.country && state.country !== 'GLOBAL') {
     params.set('country', state.country);
@@ -56,11 +60,15 @@ export function decodeUrlState(hash: string, defaultSlug: string): DecodedUrlSta
   const fieldsRaw = params.get('fields') ?? '';
   const fields = fieldsRaw ? fieldsRaw.split(',').filter(Boolean) : [];
 
+  const rawMode = params.get('mode');
+  const mode: AppViewMode = rawMode === 'tech' ? 'tech' : 'story';
+
   return {
     slug,
     hop,
     opts,
     fields,
+    mode,
     country: params.get('country') || undefined,
     rail: params.get('rail') || undefined,
     altFmt: params.get('altFmt') || undefined,

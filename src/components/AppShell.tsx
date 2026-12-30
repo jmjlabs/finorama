@@ -4,15 +4,14 @@ import {
   findBestTargetForScenario, getRailsForEcosystem, getSameGoalComparisons,
   getScenarioDisplayTitle, getSupportedScenarioNumbers, resolveEcosystemSelection, resolveRailSelection,
 } from '../engine/ecosystemNavigator';
-import { synthesizeIso8583Payload } from '../engine/iso8583Synthesizer';
-import { synthesizeJsonPayload } from '../engine/jsonSynthesizer';
+import { deriveHopLaymanLabel } from '../engine/laymanDecorator';
+import { dispatchPayloadSynthesis } from '../engine/payloadDispatcher';
 import { applyCountryAndRailToFlow, getEffectiveSchema } from '../engine/railResolver';
 import { resolveScreenPeek } from '../engine/screenPeekResolver';
-import { synthesizeFixedTextPayload, synthesizeSwiftMtPayload } from '../engine/textFormatSynthesizer';
-import { decodeUrlState, encodeUrlState } from '../engine/urlState';
+import { extractStoryEnvelopeFacts } from '../engine/storyEnvelopeExtractor';
+import { decodeUrlState, encodeUrlState, type AppViewMode } from '../engine/urlState';
 import { resolveActorVaultBadges, shouldDefaultVaultsOpen, type NostroChairPerspective } from '../engine/vaultAccountResolver';
 import { formatWireSubtitles } from '../engine/wireSubtitleFormatter';
-import { synthesizeXmlPayload } from '../engine/xmlSynthesizer';
 import { useViewport } from '../hooks/useViewport';
 import { COUNTRY_BY_CODE, RAIL_REGISTRY } from '../rails';
 import { SCENARIO_LIST } from '../scenarios';
@@ -30,6 +29,8 @@ import { NetworkStageSvg } from './NetworkStageSvg';
 import { RailIntelligenceBar } from './RailIntelligenceBar';
 import { ScenarioDrawer } from './ScenarioDrawer';
 import { StageScreenPeekBar } from './StageScreenPeekBar';
+import { StoryDockPanel } from './StoryDockPanel';
+import { StoryEnvelopeCard } from './StoryEnvelopeCard';
 import { WirePayloadPane, type WireViewMode } from './WirePayloadPane';
 
 type MobileTab = 'stage' | 'fields' | 'wire';
@@ -45,8 +46,8 @@ export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(isDesktop);
   const [mobileTab, setMobileTab] = useState<MobileTab>('stage');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const [readingDepth, setReadingDepth] = useState<ReadingDepth>('simple');
-  const [wireViewMode, setWireViewMode] = useState<WireViewMode>('translated');
+  const [viewMode, setViewMode] = useState<AppViewMode>(initialUrl.mode ?? 'story');
+  const [wireViewMode, setWireViewMode] = useState<WireViewMode>(initialUrl.mode === 'tech' ? 'raw' : 'translated');
   const [slug, setSlug] = useState(initialScenario.slug);
   const [countryCode, setCountryCode] = useState<CountryCode>(initialCountry);
   const [railId, setRailId] = useState<string>(initialRailId);
@@ -62,10 +63,20 @@ export function AppShell() {
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
   const [isPlaying, setIsPlaying] = useState(false);
   const [vaultsOverride, setVaultsOverride] = useState<boolean | null>(null);
+  const [screensOverride, setScreensOverride] = useState<boolean | null>(null);
   const [showZones, setShowZones] = useState(true);
-  const [showScreens, setShowScreens] = useState(true);
   const [chairPerspective, setChairPerspective] = useState<NostroChairPerspective>('ORIGIN_CHAIR');
   const [decodedTerm, setDecodedTerm] = useState<string | null>(null);
+
+  const readingDepth: ReadingDepth = viewMode === 'story' ? 'simple' : 'technical';
+  const showScreens = screensOverride ?? viewMode === 'story';
+
+  const applyViewMode = (next: AppViewMode) => {
+    setViewMode(next);
+    setWireViewMode(next === 'story' ? 'translated' : 'raw');
+    setScreensOverride(null);
+    if (next === 'tech' && isMobile) setMobileTab('wire');
+  };
 
   const scenario = useMemo(() => SCENARIO_LIST.find((s) => s.slug === slug) ?? SCENARIO_LIST[0], [slug]);
   const countryProfile = COUNTRY_BY_CODE[countryCode] ?? COUNTRY_BY_CODE.GLOBAL;
@@ -88,14 +99,8 @@ export function AppShell() {
   );
 
   const vaultsOpen = vaultsOverride ?? shouldDefaultVaultsOpen(scenario, activeRail, actors, hops);
-  const vaultResult = useMemo(
-    () => resolveActorVaultBadges({ scenario, rail: activeRail, actors, hops, currentHopIndex: safeHopIdx, chairPerspective }),
-    [scenario, activeRail, actors, hops, safeHopIdx, chairPerspective]
-  );
-  const screenPeek = useMemo(
-    () => resolveScreenPeek({ scenario, rail: activeRail, actors, hops, currentHopIndex: safeHopIdx, inputs: effectiveInputs }),
-    [scenario, activeRail, actors, hops, safeHopIdx, effectiveInputs]
-  );
+  const vaultResult = useMemo(() => resolveActorVaultBadges({ scenario, rail: activeRail, actors, hops, currentHopIndex: safeHopIdx, chairPerspective }), [scenario, activeRail, actors, hops, safeHopIdx, chairPerspective]);
+  const screenPeek = useMemo(() => resolveScreenPeek({ scenario, rail: activeRail, actors, hops, currentHopIndex: safeHopIdx, inputs: effectiveInputs }), [scenario, activeRail, actors, hops, safeHopIdx, effectiveInputs]);
 
   const effectiveHop: TransactionHop = useMemo(() => {
     const mergedOverrides = activeHop.fieldOverrides.map((ov) => (customValues[ov.fieldId] !== undefined ? { ...ov, value: customValues[ov.fieldId] } : ov));
@@ -106,25 +111,20 @@ export function AppShell() {
     return { ...activeHop, fieldOverrides: mergedOverrides };
   }, [activeHop, customValues]);
 
-  const synthesized = useMemo(() => {
-    const blocked = new Set([...disabledOptionals, ...forbiddenIds]);
-    if (effectiveSchema.syntax === 'ISO8583') return synthesizeIso8583Payload(effectiveSchema, effectiveHop, userOptionals, blocked);
-    if (effectiveSchema.syntax === 'JSON') return synthesizeJsonPayload(effectiveSchema, effectiveHop, userOptionals, blocked);
-    if (effectiveSchema.syntax === 'FIXED_TEXT') return synthesizeFixedTextPayload(effectiveSchema, effectiveHop, userOptionals, blocked);
-    if (effectiveSchema.syntax === 'SWIFT_MT') return synthesizeSwiftMtPayload(effectiveSchema, effectiveHop, effectiveInputs, userOptionals, blocked);
-    return synthesizeXmlPayload(effectiveSchema, effectiveHop, effectiveInputs, userOptionals, blocked);
-  }, [effectiveSchema, effectiveHop, effectiveInputs, userOptionals, disabledOptionals, forbiddenIds]);
-
-  const subtitles = useMemo(
-    () => formatWireSubtitles(synthesized, effectiveSchema, effectiveHop.fieldOverrides),
-    [synthesized, effectiveSchema, effectiveHop.fieldOverrides]
+  const synthesized = useMemo(
+    () => dispatchPayloadSynthesis(effectiveSchema, effectiveHop, effectiveInputs, userOptionals, new Set([...disabledOptionals, ...forbiddenIds])),
+    [effectiveSchema, effectiveHop, effectiveInputs, userOptionals, disabledOptionals, forbiddenIds]
   );
+
+  const subtitles = useMemo(() => formatWireSubtitles(synthesized, effectiveSchema, effectiveHop.fieldOverrides), [synthesized, effectiveSchema, effectiveHop.fieldOverrides]);
+  const envelopeSummary = useMemo(() => extractStoryEnvelopeFacts({ hop: effectiveHop, schema: effectiveSchema, actors, inputs: effectiveInputs }), [effectiveHop, effectiveSchema, actors, effectiveInputs]);
+  const activeLabel = useMemo(() => deriveHopLaymanLabel(effectiveHop, effectiveSchema), [effectiveHop, effectiveSchema]);
 
   useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
   useEffect(() => {
-    const nextHash = encodeUrlState({ slug: scenario.slug, hop: safeHopIdx, country: countryCode, rail: activeRail.railId, altFmt: altFormatLabel, opts: options, fields: [...userOptionals] });
+    const nextHash = encodeUrlState({ slug: scenario.slug, hop: safeHopIdx, mode: viewMode, country: countryCode, rail: activeRail.railId, altFmt: altFormatLabel, opts: options, fields: [...userOptionals] });
     if (window.location.hash !== nextHash) window.location.hash = nextHash;
-  }, [scenario.slug, safeHopIdx, countryCode, activeRail.railId, altFormatLabel, options, userOptionals]);
+  }, [scenario.slug, safeHopIdx, viewMode, countryCode, activeRail.railId, altFormatLabel, options, userOptionals]);
 
   useEffect(() => {
     if (!isPlaying) return;
@@ -134,15 +134,16 @@ export function AppShell() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === 'ArrowRight') setHopIndex((p) => Math.min(hops.length - 1, p + 1));
       else if (e.key === 'ArrowLeft') setHopIndex((p) => Math.max(0, p - 1));
       else if (e.key === ' ') { e.preventDefault(); setIsPlaying((p) => !p); }
+      else if (e.key === 't' || e.key === 'T') applyViewMode(viewMode === 'story' ? 'tech' : 'story');
       else if (e.key === 'Escape') setDecodedTerm(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [hops.length]);
+  }, [hops.length, viewMode, isMobile]);
 
   const resetTransientState = (nextSlug: string, nextCountry: CountryCode, forceResetInputs = false) => {
     setSlug(nextSlug); setHopIndex(0); setAltFormatLabel(undefined); setVaultsOverride(null);
@@ -172,70 +173,59 @@ export function AppShell() {
   };
 
   const stepHop = (delta: number) => setHopIndex((p) => Math.min(hops.length - 1, Math.max(0, p + delta)));
-
-  const fieldPane = (
-    <FieldExplorerPane
-      isMobile={isMobile} schema={effectiveSchema} hop={effectiveHop} hopIndex={safeHopIdx} hopCount={hops.length}
-      readingDepth={readingDepth} activeTab={activeTab} userToggledOptionalIds={userOptionals}
-      disabledOptionalIds={disabledOptionals} customFieldValues={customValues} highlightedFieldId={highlightedFieldId}
-      patchesByField={patchesByField} forbiddenIds={forbiddenIds} onStep={stepHop}
-      onChangeReadingDepth={(d) => { setReadingDepth(d); setWireViewMode(d === 'simple' ? 'translated' : 'raw'); }}
-      onChangeTab={setActiveTab} onHighlightField={setHighlightedFieldId} onDecodeTerm={(t) => setDecodedTerm(t)}
-      onViewInWire={(fid) => { setHighlightedFieldId(fid); setMobileTab('wire'); }}
-      onToggleOptional={(fieldId, active) => {
-        if (active) { setUserOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setDisabledOptionals((p) => new Set(p).add(fieldId)); }
-        else { setDisabledOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setUserOptionals((p) => new Set(p).add(fieldId)); }
-      }}
-      onChangeCustomValue={(id, val) => setCustomValues((p) => ({ ...p, [id]: val }))}
-    />
-  );
-
-  const wirePane = (
-    <WirePayloadPane
-      isMobile={isMobile} schema={effectiveSchema} result={synthesized} subtitles={subtitles} readingDepth={readingDepth}
-      wireViewMode={wireViewMode} highlightedFieldId={highlightedFieldId} onChangeWireViewMode={setWireViewMode}
-      onDecodeTerm={(t) => setDecodedTerm(t)} onSelectField={setHighlightedFieldId}
-      onSwitchToTechnical={() => { setReadingDepth('technical'); setWireViewMode('raw'); }}
-    />
-  );
-
+  const fieldPane = <FieldExplorerPane isMobile={isMobile} schema={effectiveSchema} hop={effectiveHop} hopIndex={safeHopIdx} hopCount={hops.length} readingDepth={readingDepth} activeTab={activeTab} userToggledOptionalIds={userOptionals} disabledOptionalIds={disabledOptionals} customFieldValues={customValues} highlightedFieldId={highlightedFieldId} patchesByField={patchesByField} forbiddenIds={forbiddenIds} onStep={stepHop} onChangeReadingDepth={(d) => applyViewMode(d === 'simple' ? 'story' : 'tech')} onChangeTab={setActiveTab} onHighlightField={setHighlightedFieldId} onDecodeTerm={(t) => setDecodedTerm(t)} onViewInWire={(fid) => { setHighlightedFieldId(fid); setMobileTab('wire'); }} onToggleOptional={(fieldId, active) => { if (active) { setUserOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setDisabledOptionals((p) => new Set(p).add(fieldId)); } else { setDisabledOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setUserOptionals((p) => new Set(p).add(fieldId)); } }} onChangeCustomValue={(id, val) => setCustomValues((p) => ({ ...p, [id]: val }))} />;
+  const wirePane = <WirePayloadPane isMobile={isMobile} schema={effectiveSchema} result={synthesized} subtitles={subtitles} readingDepth={readingDepth} wireViewMode={wireViewMode} highlightedFieldId={highlightedFieldId} onChangeWireViewMode={setWireViewMode} onDecodeTerm={(t) => setDecodedTerm(t)} onSelectField={setHighlightedFieldId} onSwitchToTechnical={() => applyViewMode('tech')} />;
   const stageProps = {
     scenario, rail: activeRail, theme, actors, hops, activeHopIndex: safeHopIdx, schemas: SCHEMA_REGISTRY,
     showZones, showScreens, vaultsOpen, vaultBadges: vaultResult.badges, hasCorrespondentAccount: vaultResult.hasCorrespondentAccount,
     chairPerspective, chairExplainer: vaultResult.chairExplainer,
-    onToggleZones: () => setShowZones((z) => !z), onToggleScreens: () => setShowScreens((s) => !s),
+    onToggleZones: () => setShowZones((z) => !z), onToggleScreens: () => setScreensOverride(!showScreens),
     onToggleVaults: () => setVaultsOverride(!vaultsOpen), onChangeChairPerspective: setChairPerspective,
     onDecodeTerm: (t: string) => setDecodedTerm(t), onSelectHop: setHopIndex,
   };
 
   return (
     <div className="flex h-screen w-screen overflow-hidden overflow-x-clip bg-[var(--fin-bg)] text-[var(--fin-text)]">
-      <ScenarioDrawer
-        isMobile={isMobile} scenarios={SCENARIO_LIST} countryCode={countryCode} countryFlag={countryProfile.flagEmoji} countryName={countryProfile.name}
-        ecosystemRails={ecosystemRails} activeRail={activeRail} selectedSlug={scenario.slug} isOpen={drawerOpen}
-        onToggleOpen={() => setDrawerOpen((p) => !p)} onSelectRail={handleSelectRail} onSelectScenario={handleSelectScenario}
-        onSwitchToGlobal={() => handleSelectCountry('GLOBAL')}
-      />
+      <ScenarioDrawer isMobile={isMobile} scenarios={SCENARIO_LIST} countryCode={countryCode} countryFlag={countryProfile.flagEmoji} countryName={countryProfile.name} ecosystemRails={ecosystemRails} activeRail={activeRail} selectedSlug={scenario.slug} isOpen={drawerOpen} onToggleOpen={() => setDrawerOpen((p) => !p)} onSelectRail={handleSelectRail} onSelectScenario={handleSelectScenario} onSwitchToGlobal={() => handleSelectCountry('GLOBAL')} />
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <ControlDeck isMobile={isMobile} scenario={scenario} displayTitle={displayTitle} inputs={effectiveInputs} options={options} inputsEdited={inputsEdited} theme={theme} readingDepth={readingDepth} countryCode={countryCode} ecosystemRails={ecosystemRails} activeRail={activeRail} altFormatLabel={altFormatLabel} onToggleDrawer={() => setDrawerOpen((p) => !p)} onChangeReadingDepth={(d) => { setReadingDepth(d); setWireViewMode(d === 'simple' ? 'translated' : 'raw'); }} onChangeCountry={handleSelectCountry} onChangeRail={handleSelectRail} onChangeAltFormat={(fmt) => { setAltFormatLabel(fmt); setHopIndex(0); }} onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} onChangeInput={(k, v) => { setInputsEdited(true); setInputs((prev) => ({ ...prev, [k]: v })); }} onChangeOption={(id, val) => { setOptions((prev) => ({ ...prev, [id]: val })); setHopIndex(0); }} onReset={() => resetTransientState(scenario.slug, countryCode, true)} />
+        <ControlDeck isMobile={isMobile} scenario={scenario} displayTitle={displayTitle} inputs={effectiveInputs} options={options} inputsEdited={inputsEdited} theme={theme} readingDepth={readingDepth} countryCode={countryCode} ecosystemRails={ecosystemRails} activeRail={activeRail} altFormatLabel={altFormatLabel} onToggleDrawer={() => setDrawerOpen((p) => !p)} onChangeReadingDepth={(d) => applyViewMode(d === 'simple' ? 'story' : 'tech')} onChangeCountry={handleSelectCountry} onChangeRail={handleSelectRail} onChangeAltFormat={(fmt) => { setAltFormatLabel(fmt); setHopIndex(0); }} onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} onChangeInput={(k, v) => { setInputsEdited(true); setInputs((prev) => ({ ...prev, [k]: v })); }} onChangeOption={(id, val) => { setOptions((prev) => ({ ...prev, [id]: val })); setHopIndex(0); }} onReset={() => resetTransientState(scenario.slug, countryCode, true)} />
         <RailIntelligenceBar isMobile={isMobile} countryCode={countryCode} countryName={countryProfile.name} rail={activeRail} sameCountryComparisons={comparisons.sameCountryRails} otherEcosystemComparisons={comparisons.otherEcosystemRails} onJumpToComparison={(c, r) => { setCountryCode(c); setRailId(r); setAltFormatLabel(undefined); setHopIndex(0); setHighlightedFieldId(undefined); if (!inputsEdited) setInputs(getDefaultInputs(scenario.slug, c)); }} />
         {isMobile ? (
-          <>
-            <div className="grid shrink-0 grid-cols-3 border-b border-[var(--fin-border)] bg-[var(--fin-surface)] text-[11px] font-semibold">
-              {([['stage', '1. Stage & Story'], ['fields', `2. Fields (${effectiveSchema.fields.length})`], ['wire', '3. Wire Code']] as const).map(([id, lbl]) => (
-                <button key={id} type="button" onClick={() => setMobileTab(id)} className={`min-h-11 border-b-2 px-1 transition ${mobileTab === id ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-[var(--fin-text-muted)]'}`}>{lbl}</button>
-              ))}
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-20">
-              {mobileTab === 'stage' && (<><MobileStoryCard hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} />{showScreens && <div className="mt-2"><StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} /></div>}<MobileRelayStage {...stageProps} /></>)}
-              {mobileTab === 'fields' && fieldPane}
-              {mobileTab === 'wire' && wirePane}
-            </div>
-            <MobileHopDock hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
-          </>
+          viewMode === 'story' ? (
+            <>
+              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-20">
+                <MobileStoryCard hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} />
+                {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
+                <MobileRelayStage {...stageProps} />
+                <div className="px-3"><StoryEnvelopeCard compact summary={envelopeSummary} technicalBadge={activeLabel.technicalBadge} onInspectWire={() => applyViewMode('tech')} /></div>
+              </div>
+              <MobileHopDock hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
+            </>
+          ) : (
+            <>
+              <div className="grid shrink-0 grid-cols-3 border-b border-[var(--fin-border)] bg-[var(--fin-surface)] text-[11px] font-semibold">
+                {([['stage', '1. Stage'], ['fields', `2. Fields (${effectiveSchema.fields.length})`], ['wire', '3. Wire Code']] as const).map(([id, lbl]) => (
+                  <button key={id} type="button" onClick={() => setMobileTab(id)} className={`min-h-11 border-b-2 px-1 transition ${mobileTab === id ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-[var(--fin-text-muted)]'}`}>{lbl}</button>
+                ))}
+              </div>
+              <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-20">
+                {mobileTab === 'stage' && (<><MobileStoryCard hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} /><MobileRelayStage {...stageProps} /></>)}
+                {mobileTab === 'fields' && fieldPane}
+                {mobileTab === 'wire' && wirePane}
+              </div>
+              <MobileHopDock hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
+            </>
+          )
+        ) : viewMode === 'story' ? (
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+            <div className="min-h-[260px] flex-1"><NetworkStageSvg {...stageProps} /></div>
+            {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
+            <HopScrubber hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
+            <StoryDockPanel hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} envelopeSummary={envelopeSummary} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} onInspectWire={() => applyViewMode('tech')} />
+          </div>
         ) : (
           <>
-            <div className={`${vaultsOpen ? 'h-60' : 'h-52'} shrink-0 transition-all`}><NetworkStageSvg {...stageProps} /></div>
+            <div className={`${vaultsOpen ? 'h-44' : 'h-36'} shrink-0 transition-all`}><NetworkStageSvg compact {...stageProps} /></div>
             {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
             <HopScrubber hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">{fieldPane}{wirePane}</div>

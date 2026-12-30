@@ -7,6 +7,7 @@ import type { ActorNode, MessageSchemaDef, ScenarioDefinition, TransactionHop } 
 import { SwimlaneBackdrop } from './SwimlaneBackdrop';
 
 interface NetworkStageSvgProps {
+  compact?: boolean;
   scenario: ScenarioDefinition;
   rail: RailDefinition;
   theme: 'dark' | 'light';
@@ -56,7 +57,7 @@ const CHAIR_OPTIONS: Array<{ id: NostroChairPerspective; label: string }> = [
 ];
 
 export function NetworkStageSvg({
-  scenario, rail, theme, actors, hops, activeHopIndex, schemas, showZones, showScreens, vaultsOpen,
+  compact = false, scenario, rail, theme, actors, hops, activeHopIndex, schemas, showZones, showScreens, vaultsOpen,
   vaultBadges, hasCorrespondentAccount, chairPerspective, chairExplainer,
   onToggleZones, onToggleScreens, onToggleVaults, onChangeChairPerspective, onDecodeTerm, onSelectHop,
 }: NetworkStageSvgProps) {
@@ -64,18 +65,20 @@ export function NetworkStageSvg({
   const padX = 95;
   const mainActors = actors.filter((a) => a.track !== 'COVER');
   const coverActors = actors.filter((a) => a.track === 'COVER');
-  const height = coverActors.length > 0 ? (vaultsOpen ? 306 : 272) : (vaultsOpen ? 284 : 244);
+  const height = compact
+    ? (coverActors.length > 0 ? (vaultsOpen ? 276 : 244) : (vaultsOpen ? 256 : 216))
+    : (coverActors.length > 0 ? (vaultsOpen ? 306 : 272) : (vaultsOpen ? 284 : 244));
 
   const actorPos = new Map<string, { x: number; y: number }>();
   const actorXPositions = new Map<string, number>();
   mainActors.forEach((actor, idx) => {
     const x = mainActors.length <= 1 ? width / 2 : padX + (idx / (mainActors.length - 1)) * (width - padX * 2);
-    actorPos.set(actor.id, { x, y: coverActors.length > 0 ? 124 : 144 });
+    actorPos.set(actor.id, { x, y: compact ? (coverActors.length > 0 ? 110 : 128) : (coverActors.length > 0 ? 124 : 144) });
     actorXPositions.set(actor.id, x);
   });
   coverActors.forEach((actor, idx) => {
     const x = coverActors.length <= 1 ? width / 2 : padX + (idx / (coverActors.length - 1)) * (width - padX * 2);
-    actorPos.set(actor.id, { x, y: 222 });
+    actorPos.set(actor.id, { x, y: compact ? 202 : 222 });
     actorXPositions.set(actor.id, x);
   });
 
