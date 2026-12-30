@@ -235,7 +235,7 @@ export function AppShell() {
           </>
         ) : (
           <>
-            <div className={`${vaultsOpen ? 'h-56' : 'h-48'} shrink-0 transition-all`}><NetworkStageSvg {...stageProps} /></div>
+            <div className={`${vaultsOpen ? 'h-60' : 'h-52'} shrink-0 transition-all`}><NetworkStageSvg {...stageProps} /></div>
             {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
             <HopScrubber hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">{fieldPane}{wirePane}</div>

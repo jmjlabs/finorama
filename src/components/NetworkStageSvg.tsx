@@ -61,21 +61,21 @@ export function NetworkStageSvg({
   onToggleZones, onToggleScreens, onToggleVaults, onChangeChairPerspective, onDecodeTerm, onSelectHop,
 }: NetworkStageSvgProps) {
   const width = 960;
-  const height = vaultsOpen ? 268 : 228;
   const padX = 95;
   const mainActors = actors.filter((a) => a.track !== 'COVER');
   const coverActors = actors.filter((a) => a.track === 'COVER');
+  const height = coverActors.length > 0 ? (vaultsOpen ? 306 : 272) : (vaultsOpen ? 284 : 244);
 
   const actorPos = new Map<string, { x: number; y: number }>();
   const actorXPositions = new Map<string, number>();
   mainActors.forEach((actor, idx) => {
     const x = mainActors.length <= 1 ? width / 2 : padX + (idx / (mainActors.length - 1)) * (width - padX * 2);
-    actorPos.set(actor.id, { x, y: coverActors.length > 0 ? 104 : 132 });
+    actorPos.set(actor.id, { x, y: coverActors.length > 0 ? 124 : 144 });
     actorXPositions.set(actor.id, x);
   });
   coverActors.forEach((actor, idx) => {
     const x = coverActors.length <= 1 ? width / 2 : padX + (idx / (coverActors.length - 1)) * (width - padX * 2);
-    actorPos.set(actor.id, { x, y: 196 });
+    actorPos.set(actor.id, { x, y: 222 });
     actorXPositions.set(actor.id, x);
   });
 
@@ -109,25 +109,14 @@ export function NetworkStageSvg({
       {/* Stage Top Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-0.5 text-[10px]">
         <div className="min-w-0 truncate text-[var(--fin-text-muted)]">
-          {vaultsOpen && chairExplainer && (
-            <span className="text-amber-300">🪑 {chairExplainer}</span>
-          )}
+          {vaultsOpen && chairExplainer && <span className="text-amber-300">🪑 {chairExplainer}</span>}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           {hasCorrespondentAccount && (
             <div className="flex items-center gap-0.5 rounded-full border border-amber-500/40 bg-[var(--fin-surface)] p-0.5">
               <span className="px-1.5 font-medium text-amber-400">Chair:</span>
               {CHAIR_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onChangeChairPerspective(opt.id)}
-                  className={`rounded-full px-2 py-0.5 font-semibold transition ${
-                    chairPerspective === opt.id ? 'bg-amber-500 text-slate-950' : 'text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
+                <button key={opt.id} type="button" onClick={() => onChangeChairPerspective(opt.id)} className={`rounded-full px-2 py-0.5 font-semibold transition ${chairPerspective === opt.id ? 'bg-amber-500 text-slate-950' : 'text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>{opt.label}</button>
               ))}
             </div>
           )}
@@ -162,7 +151,9 @@ export function NetworkStageSvg({
           const isCurrent = idx === activeHopIndex;
           const color = getProtocolColor(hop, schemas[hop.formatId]);
           const yOffset = hop.track === 'COVER' ? 12 : idx % 2 === 0 ? -4 : 4;
-          const midY = Math.min(from.y + yOffset, to.y + yOffset) - (isCurrent ? 34 : 18);
+          const midY = isCurrent && hop.track !== 'COVER'
+            ? Math.min(from.y + yOffset, to.y + yOffset) - 104
+            : Math.min(from.y + yOffset, to.y + yOffset) - (isCurrent ? 38 : 18);
           return (
             <g key={hop.id} onClick={() => onSelectHop(idx)} className="cursor-pointer">
               <path
@@ -174,18 +165,6 @@ export function NetworkStageSvg({
             </g>
           );
         })}
-
-        {activeHop && activeFrom && activeTo && activeLabel && (
-          <g filter="url(#fin-glow)" onClick={() => onDecodeTerm(activeHop.formatId)} className="cursor-pointer">
-            <rect x={(activeFrom.x + activeTo.x) / 2 - 84} y={Math.min(activeFrom.y, activeTo.y) - 62} width={168} height={32} rx={12} fill={activeColor} />
-            <text x={(activeFrom.x + activeTo.x) / 2} y={Math.min(activeFrom.y, activeTo.y) - 48} textAnchor="middle" className="fill-white text-[9.5px] font-bold">
-              {activeLabel.actionTitle}
-            </text>
-            <text x={(activeFrom.x + activeTo.x) / 2} y={Math.min(activeFrom.y, activeTo.y) - 36} textAnchor="middle" className="fill-white/90 font-mono text-[8.5px]">
-              {activeLabel.technicalBadge}
-            </text>
-          </g>
-        )}
 
         {actors.map((actor) => {
           const pos = actorPos.get(actor.id);
@@ -238,6 +217,25 @@ export function NetworkStageSvg({
             </g>
           );
         })}
+
+        {activeHop && activeFrom && activeTo && activeLabel && (() => {
+          const capW = Math.min(240, Math.max(156, activeLabel.actionTitle.length * 6.4 + 28));
+          const cx = Math.max(capW / 2 + 8, Math.min(width - capW / 2 - 8, (activeFrom.x + activeTo.x) / 2));
+          const cy = activeHop.track === 'COVER'
+            ? Math.max(activeFrom.y, activeTo.y) + 34
+            : Math.max(40, Math.min(activeFrom.y, activeTo.y) - 96);
+          return (
+            <g filter="url(#fin-glow)" onClick={() => onDecodeTerm(activeHop.formatId)} className="cursor-pointer">
+              <rect x={cx - capW / 2} y={cy} width={capW} height={32} rx={12} fill={activeColor} />
+              <text x={cx} y={cy + 13.5} textAnchor="middle" className="fill-white text-[9.5px] font-bold">
+                {activeLabel.actionTitle}
+              </text>
+              <text x={cx} y={cy + 25.5} textAnchor="middle" className="fill-white/90 font-mono text-[8.5px]">
+                {activeLabel.technicalBadge}
+              </text>
+            </g>
+          );
+        })()}
       </svg>
     </div>
   );
