@@ -10,7 +10,7 @@ interface StoryEnvelopeCardProps {
 
 export function StoryEnvelopeCard({ summary, technicalBadge, compact = false, onInspectWire }: StoryEnvelopeCardProps) {
   return (
-    <section className={`flex flex-col justify-between rounded-xl border border-[var(--fin-border)] bg-[var(--fin-surface)] ${compact ? 'p-3' : 'p-4'}`}>
+    <section className={`flex flex-col justify-between rounded-xl border border-[var(--fin-border)] bg-[var(--fin-surface)] ${compact ? 'p-3' : 'h-full min-h-0 overflow-y-auto p-3.5 [scrollbar-gutter:stable]'}`}>
       <div>
         <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-[var(--fin-border)] pb-2">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--fin-text)]">

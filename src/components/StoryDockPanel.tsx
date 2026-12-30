@@ -23,8 +23,8 @@ export function StoryDockPanel({
   const label = deriveHopLaymanLabel(hop, schema, actors);
 
   return (
-    <div className="grid shrink-0 grid-cols-1 gap-3 border-t border-[var(--fin-border)] bg-[var(--fin-bg)] p-3 md:grid-cols-2">
-      <section className="flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--fin-border)] bg-[var(--fin-surface)] p-3.5">
+    <div className="grid h-[256px] shrink-0 grid-cols-1 gap-3 border-t border-[var(--fin-border)] bg-[var(--fin-bg)] p-3 md:grid-cols-2 xl:h-[272px]">
+      <section className="flex h-full min-h-0 flex-col justify-between gap-2.5 overflow-y-auto rounded-xl border border-[var(--fin-border)] bg-[var(--fin-surface)] p-3.5 [scrollbar-gutter:stable]">
         <div>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 font-mono text-[10px] font-semibold text-indigo-300">

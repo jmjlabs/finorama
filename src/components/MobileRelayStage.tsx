@@ -107,7 +107,7 @@ export function MobileRelayStage(props: MobileRelayStageProps) {
       {viewMode === 'svg' ? (
         <div className="overflow-x-auto rounded-lg border border-[var(--fin-border)] bg-[var(--fin-bg)]">
           <div className="h-64 min-w-[760px]">
-            <NetworkStageSvg {...props} />
+            <NetworkStageSvg hideFloatingDock {...props} />
           </div>
         </div>
       ) : (

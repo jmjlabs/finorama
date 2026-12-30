@@ -42,10 +42,10 @@ function ScreenCard({ card }: { card: ScreenPeekCard }) {
             {card.side === 'SENDER' ? 'Left Screen' : 'Right Screen'}
           </span>
         </div>
-        <div className={`mt-0.5 truncate rounded border px-2 py-0.5 text-[10.5px] font-medium transition-colors ${style.toast}`}>
+        <div title={card.screenToast} className={`mt-0.5 truncate rounded border px-2 py-0.5 text-[10.5px] font-medium transition-colors ${style.toast}`}>
           {card.screenToast}
         </div>
-        <div className="mt-0.5 truncate text-[9.5px] text-[var(--fin-text-muted)]">
+        <div title={card.behindTheScenesHint} className="mt-0.5 line-clamp-1 text-[9.5px] text-[var(--fin-text-muted)]">
           {card.behindTheScenesHint}
         </div>
       </div>
@@ -55,7 +55,7 @@ function ScreenCard({ card }: { card: ScreenPeekCard }) {
 
 export function StageScreenPeekBar({ leftScreen, rightScreen }: StageScreenPeekBarProps) {
   return (
-    <div className="grid shrink-0 grid-cols-1 gap-2 border-t border-[var(--fin-border)] bg-[var(--fin-bg)] px-3 py-1.5 md:grid-cols-2">
+    <div className="grid shrink-0 grid-cols-1 items-stretch gap-2 border-t border-[var(--fin-border)] bg-[var(--fin-bg)] px-3 py-1.5 md:h-[82px] md:grid-cols-2">
       <ScreenCard card={leftScreen} />
       <ScreenCard card={rightScreen} />
     </div>

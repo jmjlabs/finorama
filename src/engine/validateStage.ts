@@ -7,6 +7,7 @@ import { dispatchPayloadSynthesis } from './payloadDispatcher';
 import { applyCountryAndRailToFlow, getEffectiveSchema } from './railResolver';
 import { resolveScreenPeek } from './screenPeekResolver';
 import { resolveHopPlumbingDetails } from './settlementPlumbingResolver';
+import { computeStageWaypoints } from './stageWaypoints';
 import { extractStoryEnvelopeFacts } from './storyEnvelopeExtractor';
 import { resolveSwimlaneBounds } from './trustZoneResolver';
 import { decodeUrlState, encodeUrlState } from './urlState';
@@ -170,6 +171,27 @@ export function validateStageOverlays(
       if (env.addedHere && /\bdbtrNm\b|\bdbtrAcctIban\b|\bcdtrAcctIban\b/.test(env.addedHere)) {
         errs.push(`Raw camelCase fieldId leaked into StoryEnvelopeCard on #${sc.number} hop ${i}: ${env.addedHere}`);
       }
+    }
+
+    // Verify stageWaypoints across all 60 scenarios (finite coords & no identical overlaps per hop pair)
+    const main = actors.filter((a) => a.track !== 'COVER');
+    const cover = actors.filter((a) => a.track === 'COVER');
+    const pos = new Map<string, { x: number; y: number }>();
+    main.forEach((a, i) => pos.set(a.id, { x: main.length <= 1 ? width / 2 : padX + (i / (main.length - 1)) * (width - padX * 2), y: cover.length > 0 ? 128 : 148 }));
+    cover.forEach((a, i) => pos.set(a.id, { x: cover.length <= 1 ? width / 2 : padX + (i / (cover.length - 1)) * (width - padX * 2), y: 228 }));
+    const wps = computeStageWaypoints({ actors, hops, actorPos: pos, schemas: SCHEMA_REGISTRY });
+    if (wps.length !== hops.length) errs.push(`stageWaypoints count mismatch on #${sc.number}.`);
+    const seenByPair = new Map<string, Set<string>>();
+    for (let i = 0; i < wps.length; i += 1) {
+      const wp = wps[i];
+      if (!Number.isFinite(wp.badgeX) || !Number.isFinite(wp.badgeY)) errs.push(`Non-finite waypoint on #${sc.number} hop ${i}.`);
+      const h = hops[i];
+      const pairKey = `${h.fromActorId}|${h.toActorId}|${h.track ?? 'MAIN'}`;
+      const coordKey = `${wp.badgeX.toFixed(1)},${wp.badgeY.toFixed(1)}`;
+      const coords = seenByPair.get(pairKey) ?? new Set<string>();
+      if (coords.has(coordKey)) errs.push(`Overlapping waypoint coords (${coordKey}) on #${sc.number} pair ${pairKey}.`);
+      coords.add(coordKey);
+      seenByPair.set(pairKey, coords);
     }
   }
 
