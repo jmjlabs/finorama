@@ -1,18 +1,28 @@
-import { Landmark } from 'lucide-react';
+import { Landmark, Map as MapIcon, Smartphone } from 'lucide-react';
 import { deriveHopLaymanLabel, translateActorRole } from '../engine/laymanDecorator';
+import { resolveSwimlaneBounds } from '../engine/trustZoneResolver';
 import type { ActorVaultBadge, NostroChairPerspective } from '../engine/vaultAccountResolver';
-import type { ActorNode, MessageSchemaDef, TransactionHop } from '../types/simulator';
+import type { RailDefinition } from '../types/rails';
+import type { ActorNode, MessageSchemaDef, ScenarioDefinition, TransactionHop } from '../types/simulator';
+import { SwimlaneBackdrop } from './SwimlaneBackdrop';
 
 interface NetworkStageSvgProps {
+  scenario: ScenarioDefinition;
+  rail: RailDefinition;
+  theme: 'dark' | 'light';
   actors: ActorNode[];
   hops: TransactionHop[];
   activeHopIndex: number;
   schemas: Record<string, MessageSchemaDef>;
+  showZones: boolean;
+  showScreens: boolean;
   vaultsOpen: boolean;
   vaultBadges: Record<string, ActorVaultBadge>;
   hasCorrespondentAccount: boolean;
   chairPerspective: NostroChairPerspective;
   chairExplainer?: string;
+  onToggleZones: () => void;
+  onToggleScreens: () => void;
   onToggleVaults: () => void;
   onChangeChairPerspective: (next: NostroChairPerspective) => void;
   onDecodeTerm: (code: string) => void;
@@ -42,29 +52,31 @@ const VAULT_TONE: Record<ActorVaultBadge['statusTone'], { bg: string; stroke: st
 };
 
 const CHAIR_OPTIONS: Array<{ id: NostroChairPerspective; label: string }> = [
-  { id: 'ORIGIN_CHAIR', label: 'Nostro' },
-  { id: 'CORRESPONDENT_CHAIR', label: 'Vostro' },
-  { id: 'THIRD_PARTY_LORO', label: 'Loro' },
+  { id: 'ORIGIN_CHAIR', label: 'Nostro' }, { id: 'CORRESPONDENT_CHAIR', label: 'Vostro' }, { id: 'THIRD_PARTY_LORO', label: 'Loro' },
 ];
 
 export function NetworkStageSvg({
-  actors, hops, activeHopIndex, schemas, vaultsOpen, vaultBadges, hasCorrespondentAccount,
-  chairPerspective, chairExplainer, onToggleVaults, onChangeChairPerspective, onDecodeTerm, onSelectHop,
+  scenario, rail, theme, actors, hops, activeHopIndex, schemas, showZones, showScreens, vaultsOpen,
+  vaultBadges, hasCorrespondentAccount, chairPerspective, chairExplainer,
+  onToggleZones, onToggleScreens, onToggleVaults, onChangeChairPerspective, onDecodeTerm, onSelectHop,
 }: NetworkStageSvgProps) {
   const width = 960;
-  const height = vaultsOpen ? 256 : 216;
+  const height = vaultsOpen ? 268 : 228;
   const padX = 95;
   const mainActors = actors.filter((a) => a.track !== 'COVER');
   const coverActors = actors.filter((a) => a.track === 'COVER');
 
   const actorPos = new Map<string, { x: number; y: number }>();
+  const actorXPositions = new Map<string, number>();
   mainActors.forEach((actor, idx) => {
     const x = mainActors.length <= 1 ? width / 2 : padX + (idx / (mainActors.length - 1)) * (width - padX * 2);
-    actorPos.set(actor.id, { x, y: coverActors.length > 0 ? 92 : 118 });
+    actorPos.set(actor.id, { x, y: coverActors.length > 0 ? 104 : 132 });
+    actorXPositions.set(actor.id, x);
   });
   coverActors.forEach((actor, idx) => {
     const x = coverActors.length <= 1 ? width / 2 : padX + (idx / (coverActors.length - 1)) * (width - padX * 2);
-    actorPos.set(actor.id, { x, y: 186 });
+    actorPos.set(actor.id, { x, y: 196 });
+    actorXPositions.set(actor.id, x);
   });
 
   const balances = new Map<string, { settled: number; hold: number; holdChanged: boolean; settledChanged: boolean }>();
@@ -88,6 +100,9 @@ export function NetworkStageSvg({
   const activeTo = activeHop ? actorPos.get(activeHop.toActorId) : undefined;
   const activeColor = activeHop ? getProtocolColor(activeHop, schemas[activeHop.formatId]) : '#6366F1';
   const activeLabel = activeHop ? deriveHopLaymanLabel(activeHop, schemas[activeHop.formatId]) : undefined;
+  const swimlanes = resolveSwimlaneBounds({
+    scenario, rail, actors, actorXPositions, stageWidth: width, activeHop, schemas,
+  });
 
   return (
     <div className="relative flex h-full w-full flex-col bg-[var(--fin-bg)] px-3 py-1">
@@ -116,15 +131,13 @@ export function NetworkStageSvg({
               ))}
             </div>
           )}
-          <button
-            type="button"
-            onClick={onToggleVaults}
-            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium transition ${
-              vaultsOpen
-                ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
-                : 'border-[var(--fin-border)] bg-[var(--fin-surface)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'
-            }`}
-          >
+          <button type="button" onClick={onToggleZones} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium transition ${showZones ? 'border-indigo-500/60 bg-indigo-500/15 text-indigo-300' : 'border-[var(--fin-border)] bg-[var(--fin-surface)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
+            <MapIcon className="h-3 w-3" /> Zones
+          </button>
+          <button type="button" onClick={onToggleScreens} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium transition ${showScreens ? 'border-sky-500/60 bg-sky-500/15 text-sky-300' : 'border-[var(--fin-border)] bg-[var(--fin-surface)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
+            <Smartphone className="h-3 w-3" /> User Screens
+          </button>
+          <button type="button" onClick={onToggleVaults} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-medium transition ${vaultsOpen ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300' : 'border-[var(--fin-border)] bg-[var(--fin-surface)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>
             <Landmark className="h-3 w-3" /> Vaults &amp; Nostro
           </button>
         </div>
@@ -137,6 +150,10 @@ export function NetworkStageSvg({
             <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
           </filter>
         </defs>
+
+        {showZones && (
+          <SwimlaneBackdrop bands={swimlanes.bands} boundaries={swimlanes.boundaries} height={height} theme={theme} />
+        )}
 
         {hops.map((hop, idx) => {
           const from = actorPos.get(hop.fromActorId);

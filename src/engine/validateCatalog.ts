@@ -7,6 +7,7 @@ import { synthesizeJsonPayload } from './jsonSynthesizer';
 import { applyCountryAndRailToFlow, autoResolveRail, getEffectiveSchema } from './railResolver';
 import { synthesizeFixedTextPayload, synthesizeSwiftMtPayload } from './textFormatSynthesizer';
 import { validateEcosystemNavigation } from './validateEcosystem';
+import { validateStageOverlays } from './validateStage';
 import { synthesizeXmlPayload } from './xmlSynthesizer';
 
 export interface CatalogValidationReport {
@@ -135,7 +136,7 @@ export function validateCatalog(expectedCount = 60): CatalogValidationReport {
     branchesChecked,
     hopsChecked,
     railPairsChecked,
-    errors: [...errors, ...validateRailPrecedence(), ...validateEcosystemNavigation(makeInputs)],
+    errors: [...errors, ...validateRailPrecedence(), ...validateEcosystemNavigation(makeInputs), ...validateStageOverlays(makeInputs)],
   };
 }
 

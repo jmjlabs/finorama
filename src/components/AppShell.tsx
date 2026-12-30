@@ -7,6 +7,7 @@ import {
 import { synthesizeIso8583Payload } from '../engine/iso8583Synthesizer';
 import { synthesizeJsonPayload } from '../engine/jsonSynthesizer';
 import { applyCountryAndRailToFlow, getEffectiveSchema } from '../engine/railResolver';
+import { resolveScreenPeek } from '../engine/screenPeekResolver';
 import { synthesizeFixedTextPayload, synthesizeSwiftMtPayload } from '../engine/textFormatSynthesizer';
 import { decodeUrlState, encodeUrlState } from '../engine/urlState';
 import { resolveActorVaultBadges, shouldDefaultVaultsOpen, type NostroChairPerspective } from '../engine/vaultAccountResolver';
@@ -24,6 +25,7 @@ import { HopScrubber } from './HopScrubber';
 import { NetworkStageSvg } from './NetworkStageSvg';
 import { RailIntelligenceBar } from './RailIntelligenceBar';
 import { ScenarioDrawer } from './ScenarioDrawer';
+import { StageScreenPeekBar } from './StageScreenPeekBar';
 import { WirePayloadPane, type WireViewMode } from './WirePayloadPane';
 
 export function AppShell() {
@@ -52,6 +54,8 @@ export function AppShell() {
   const [customValues, setCustomValues] = useState<Record<string, string>>({});
   const [isPlaying, setIsPlaying] = useState(false);
   const [vaultsOverride, setVaultsOverride] = useState<boolean | null>(null);
+  const [showZones, setShowZones] = useState(true);
+  const [showScreens, setShowScreens] = useState(true);
   const [chairPerspective, setChairPerspective] = useState<NostroChairPerspective>('ORIGIN_CHAIR');
   const [decodedTerm, setDecodedTerm] = useState<string | null>(null);
 
@@ -79,6 +83,10 @@ export function AppShell() {
   const vaultResult = useMemo(
     () => resolveActorVaultBadges({ scenario, rail: activeRail, actors, hops, currentHopIndex: safeHopIdx, chairPerspective }),
     [scenario, activeRail, actors, hops, safeHopIdx, chairPerspective]
+  );
+  const screenPeek = useMemo(
+    () => resolveScreenPeek({ scenario, rail: activeRail, actors, hops, currentHopIndex: safeHopIdx, inputs: effectiveInputs }),
+    [scenario, activeRail, actors, hops, safeHopIdx, effectiveInputs]
   );
 
   const effectiveHop: TransactionHop = useMemo(() => {
@@ -185,13 +193,17 @@ export function AppShell() {
         />
         <div className={`${vaultsOpen ? 'h-56' : 'h-48'} shrink-0 transition-all`}>
           <NetworkStageSvg
+            scenario={scenario} rail={activeRail} theme={theme}
             actors={actors} hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY}
+            showZones={showZones} showScreens={showScreens}
             vaultsOpen={vaultsOpen} vaultBadges={vaultResult.badges} hasCorrespondentAccount={vaultResult.hasCorrespondentAccount}
             chairPerspective={chairPerspective} chairExplainer={vaultResult.chairExplainer}
+            onToggleZones={() => setShowZones((z) => !z)} onToggleScreens={() => setShowScreens((s) => !s)}
             onToggleVaults={() => setVaultsOverride(!vaultsOpen)} onChangeChairPerspective={setChairPerspective}
             onDecodeTerm={(t) => setDecodedTerm(t)} onSelectHop={setHopIndex}
           />
         </div>
+        {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
         <HopScrubber hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
           <FieldExplorerPane
