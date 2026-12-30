@@ -1,10 +1,11 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { deriveHopLaymanLabel } from '../engine/laymanDecorator';
 import type { StoryEnvelopeSummary } from '../engine/storyEnvelopeExtractor';
-import type { MessageSchemaDef, TransactionHop } from '../types/simulator';
+import type { ActorNode, MessageSchemaDef, TransactionHop } from '../types/simulator';
 import { StoryEnvelopeCard } from './StoryEnvelopeCard';
 
 interface StoryDockPanelProps {
+  actors?: ActorNode[];
   hop: TransactionHop;
   schema: MessageSchemaDef;
   hopIndex: number;
@@ -16,9 +17,9 @@ interface StoryDockPanelProps {
 }
 
 export function StoryDockPanel({
-  hop, schema, hopIndex, hopCount, envelopeSummary, onStep, onDecodeTerm, onInspectWire,
+  actors, hop, schema, hopIndex, hopCount, envelopeSummary, onStep, onDecodeTerm, onInspectWire,
 }: StoryDockPanelProps) {
-  const label = deriveHopLaymanLabel(hop, schema);
+  const label = deriveHopLaymanLabel(hop, schema, actors);
 
   return (
     <div className="grid shrink-0 grid-cols-1 gap-3 border-t border-[var(--fin-border)] bg-[var(--fin-bg)] p-3 md:grid-cols-2">

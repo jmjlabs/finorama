@@ -21,7 +21,7 @@ import type { TransactionHop, TransactionInputs } from '../types/simulator';
 import { AcronymDecoderPopover } from './AcronymDecoderPopover';
 import { ControlDeck, type ReadingDepth } from './ControlDeck';
 import { FieldExplorerPane, type ExplorerTab } from './FieldExplorerPane';
-import { HopScrubber } from './HopScrubber';
+import { HopTimelinePanel } from './HopTimelinePanel';
 import { MobileHopDock } from './MobileHopDock';
 import { MobileRelayStage } from './MobileRelayStage';
 import { MobileStoryCard } from './MobileStoryCard';
@@ -118,7 +118,7 @@ export function AppShell() {
 
   const subtitles = useMemo(() => formatWireSubtitles(synthesized, effectiveSchema, effectiveHop.fieldOverrides), [synthesized, effectiveSchema, effectiveHop.fieldOverrides]);
   const envelopeSummary = useMemo(() => extractStoryEnvelopeFacts({ hop: effectiveHop, schema: effectiveSchema, actors, inputs: effectiveInputs }), [effectiveHop, effectiveSchema, actors, effectiveInputs]);
-  const activeLabel = useMemo(() => deriveHopLaymanLabel(effectiveHop, effectiveSchema), [effectiveHop, effectiveSchema]);
+  const activeLabel = useMemo(() => deriveHopLaymanLabel(effectiveHop, effectiveSchema, actors), [effectiveHop, effectiveSchema, actors]);
 
   useEffect(() => { document.documentElement.setAttribute('data-theme', theme); }, [theme]);
   useEffect(() => {
@@ -135,8 +135,8 @@ export function AppShell() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
-      if (e.key === 'ArrowRight') setHopIndex((p) => Math.min(hops.length - 1, p + 1));
-      else if (e.key === 'ArrowLeft') setHopIndex((p) => Math.max(0, p - 1));
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { if (e.key === 'ArrowDown') e.preventDefault(); setHopIndex((p) => Math.min(hops.length - 1, p + 1)); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { if (e.key === 'ArrowUp') e.preventDefault(); setHopIndex((p) => Math.max(0, p - 1)); }
       else if (e.key === ' ') { e.preventDefault(); setIsPlaying((p) => !p); }
       else if (e.key === 't' || e.key === 'T') applyViewMode(viewMode === 'story' ? 'tech' : 'story');
       else if (e.key === 'Escape') setDecodedTerm(null);
@@ -173,7 +173,7 @@ export function AppShell() {
   };
 
   const stepHop = (delta: number) => setHopIndex((p) => Math.min(hops.length - 1, Math.max(0, p + delta)));
-  const fieldPane = <FieldExplorerPane isMobile={isMobile} schema={effectiveSchema} hop={effectiveHop} hopIndex={safeHopIdx} hopCount={hops.length} readingDepth={readingDepth} activeTab={activeTab} userToggledOptionalIds={userOptionals} disabledOptionalIds={disabledOptionals} customFieldValues={customValues} highlightedFieldId={highlightedFieldId} patchesByField={patchesByField} forbiddenIds={forbiddenIds} onStep={stepHop} onChangeReadingDepth={(d) => applyViewMode(d === 'simple' ? 'story' : 'tech')} onChangeTab={setActiveTab} onHighlightField={setHighlightedFieldId} onDecodeTerm={(t) => setDecodedTerm(t)} onViewInWire={(fid) => { setHighlightedFieldId(fid); setMobileTab('wire'); }} onToggleOptional={(fieldId, active) => { if (active) { setUserOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setDisabledOptionals((p) => new Set(p).add(fieldId)); } else { setDisabledOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setUserOptionals((p) => new Set(p).add(fieldId)); } }} onChangeCustomValue={(id, val) => setCustomValues((p) => ({ ...p, [id]: val }))} />;
+  const fieldPane = <FieldExplorerPane isMobile={isMobile} actors={actors} schema={effectiveSchema} hop={effectiveHop} hopIndex={safeHopIdx} hopCount={hops.length} readingDepth={readingDepth} activeTab={activeTab} userToggledOptionalIds={userOptionals} disabledOptionalIds={disabledOptionals} customFieldValues={customValues} highlightedFieldId={highlightedFieldId} patchesByField={patchesByField} forbiddenIds={forbiddenIds} onStep={stepHop} onChangeReadingDepth={(d) => applyViewMode(d === 'simple' ? 'story' : 'tech')} onChangeTab={setActiveTab} onHighlightField={setHighlightedFieldId} onDecodeTerm={(t) => setDecodedTerm(t)} onViewInWire={(fid) => { setHighlightedFieldId(fid); setMobileTab('wire'); }} onToggleOptional={(fieldId, active) => { if (active) { setUserOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setDisabledOptionals((p) => new Set(p).add(fieldId)); } else { setDisabledOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setUserOptionals((p) => new Set(p).add(fieldId)); } }} onChangeCustomValue={(id, val) => setCustomValues((p) => ({ ...p, [id]: val }))} />;
   const wirePane = <WirePayloadPane isMobile={isMobile} schema={effectiveSchema} result={synthesized} subtitles={subtitles} readingDepth={readingDepth} wireViewMode={wireViewMode} highlightedFieldId={highlightedFieldId} onChangeWireViewMode={setWireViewMode} onDecodeTerm={(t) => setDecodedTerm(t)} onSelectField={setHighlightedFieldId} onSwitchToTechnical={() => applyViewMode('tech')} />;
   const stageProps = {
     scenario, rail: activeRail, theme, actors, hops, activeHopIndex: safeHopIdx, schemas: SCHEMA_REGISTRY,
@@ -186,20 +186,20 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen w-screen overflow-hidden overflow-x-clip bg-[var(--fin-bg)] text-[var(--fin-text)]">
-      <ScenarioDrawer isMobile={isMobile} scenarios={SCENARIO_LIST} countryCode={countryCode} countryFlag={countryProfile.flagEmoji} countryName={countryProfile.name} ecosystemRails={ecosystemRails} activeRail={activeRail} selectedSlug={scenario.slug} isOpen={drawerOpen} onToggleOpen={() => setDrawerOpen((p) => !p)} onSelectRail={handleSelectRail} onSelectScenario={handleSelectScenario} onSwitchToGlobal={() => handleSelectCountry('GLOBAL')} />
+      <ScenarioDrawer isMobile={isMobile} scenarios={SCENARIO_LIST} countryCode={countryCode} countryFlag={countryProfile.flagEmoji} countryName={countryProfile.name} ecosystemRails={ecosystemRails} activeRail={activeRail} selectedSlug={scenario.slug} isOpen={drawerOpen} onToggleOpen={() => setDrawerOpen((p) => !p)} onSelectCountry={handleSelectCountry} onSelectRail={handleSelectRail} onSelectScenario={handleSelectScenario} onSwitchToGlobal={() => handleSelectCountry('GLOBAL')} />
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <ControlDeck isMobile={isMobile} scenario={scenario} displayTitle={displayTitle} inputs={effectiveInputs} options={options} inputsEdited={inputsEdited} theme={theme} readingDepth={readingDepth} countryCode={countryCode} ecosystemRails={ecosystemRails} activeRail={activeRail} altFormatLabel={altFormatLabel} onToggleDrawer={() => setDrawerOpen((p) => !p)} onChangeReadingDepth={(d) => applyViewMode(d === 'simple' ? 'story' : 'tech')} onChangeCountry={handleSelectCountry} onChangeRail={handleSelectRail} onChangeAltFormat={(fmt) => { setAltFormatLabel(fmt); setHopIndex(0); }} onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} onChangeInput={(k, v) => { setInputsEdited(true); setInputs((prev) => ({ ...prev, [k]: v })); }} onChangeOption={(id, val) => { setOptions((prev) => ({ ...prev, [id]: val })); setHopIndex(0); }} onReset={() => resetTransientState(scenario.slug, countryCode, true)} />
-        <RailIntelligenceBar isMobile={isMobile} countryCode={countryCode} countryName={countryProfile.name} rail={activeRail} sameCountryComparisons={comparisons.sameCountryRails} otherEcosystemComparisons={comparisons.otherEcosystemRails} onJumpToComparison={(c, r) => { setCountryCode(c); setRailId(r); setAltFormatLabel(undefined); setHopIndex(0); setHighlightedFieldId(undefined); if (!inputsEdited) setInputs(getDefaultInputs(scenario.slug, c)); }} />
+        <RailIntelligenceBar isMobile={isMobile} drawerOpen={drawerOpen} countryCode={countryCode} countryName={countryProfile.name} rail={activeRail} sameCountryComparisons={comparisons.sameCountryRails} otherEcosystemComparisons={comparisons.otherEcosystemRails} onJumpToComparison={(c, r) => { setCountryCode(c); setRailId(r); setAltFormatLabel(undefined); setHopIndex(0); setHighlightedFieldId(undefined); if (!inputsEdited) setInputs(getDefaultInputs(scenario.slug, c)); }} />
         {isMobile ? (
           viewMode === 'story' ? (
             <>
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-20">
-                <MobileStoryCard hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} />
+                <MobileStoryCard actors={actors} hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} />
                 {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
                 <MobileRelayStage {...stageProps} />
                 <div className="px-3"><StoryEnvelopeCard compact summary={envelopeSummary} technicalBadge={activeLabel.technicalBadge} onInspectWire={() => applyViewMode('tech')} /></div>
               </div>
-              <MobileHopDock hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
+              <MobileHopDock actors={actors} hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
             </>
           ) : (
             <>
@@ -209,27 +209,32 @@ export function AppShell() {
                 ))}
               </div>
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-20">
-                {mobileTab === 'stage' && (<><MobileStoryCard hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} /><MobileRelayStage {...stageProps} /></>)}
+                {mobileTab === 'stage' && (<><MobileStoryCard actors={actors} hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} /><MobileRelayStage {...stageProps} /></>)}
                 {mobileTab === 'fields' && fieldPane}
                 {mobileTab === 'wire' && wirePane}
               </div>
-              <MobileHopDock hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
+              <MobileHopDock actors={actors} hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
             </>
           )
-        ) : viewMode === 'story' ? (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <div className="min-h-[260px] flex-1"><NetworkStageSvg {...stageProps} /></div>
-            {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
-            <HopScrubber hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
-            <StoryDockPanel hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} envelopeSummary={envelopeSummary} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} onInspectWire={() => applyViewMode('tech')} />
-          </div>
         ) : (
-          <>
-            <div className={`${vaultsOpen ? 'h-44' : 'h-36'} shrink-0 transition-all`}><NetworkStageSvg compact {...stageProps} /></div>
-            {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
-            <HopScrubber hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">{fieldPane}{wirePane}</div>
-          </>
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+              {viewMode === 'story' ? (
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                  <div className="min-h-[260px] flex-1"><NetworkStageSvg {...stageProps} /></div>
+                  {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
+                  <StoryDockPanel actors={actors} hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} envelopeSummary={envelopeSummary} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} onInspectWire={() => applyViewMode('tech')} />
+                </div>
+              ) : (
+                <>
+                  <div className={`${vaultsOpen ? 'h-44' : 'h-36'} shrink-0 transition-all`}><NetworkStageSvg compact {...stageProps} /></div>
+                  {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
+                  <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">{fieldPane}{wirePane}</div>
+                </>
+              )}
+            </div>
+            <HopTimelinePanel actors={actors} hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
+          </div>
         )}
       </main>
       {decodedTerm && <AcronymDecoderPopover term={decodedTerm} onClose={() => setDecodedTerm(null)} onSelectTerm={setDecodedTerm} />}

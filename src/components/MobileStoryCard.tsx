@@ -1,8 +1,9 @@
 import { useRef } from 'react';
 import { deriveHopLaymanLabel } from '../engine/laymanDecorator';
-import type { MessageSchemaDef, TransactionHop } from '../types/simulator';
+import type { ActorNode, MessageSchemaDef, TransactionHop } from '../types/simulator';
 
 interface MobileStoryCardProps {
+  actors?: ActorNode[];
   hop: TransactionHop;
   schema: MessageSchemaDef;
   hopIndex: number;
@@ -11,9 +12,9 @@ interface MobileStoryCardProps {
   onDecodeTerm: (code: string) => void;
 }
 
-export function MobileStoryCard({ hop, schema, hopIndex, hopCount, onStep, onDecodeTerm }: MobileStoryCardProps) {
+export function MobileStoryCard({ actors, hop, schema, hopIndex, hopCount, onStep, onDecodeTerm }: MobileStoryCardProps) {
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const label = deriveHopLaymanLabel(hop, schema);
+  const label = deriveHopLaymanLabel(hop, schema, actors);
 
   return (
     <div

@@ -7,12 +7,25 @@ export interface HopLaymanLabel {
   roleCategory: string;
 }
 
-export function deriveHopLaymanLabel(hop: TransactionHop, schema?: MessageSchemaDef): HopLaymanLabel {
+function isCustomerEdge(actor?: ActorNode): boolean {
+  if (!actor) return false;
+  const r = actor.role.toLowerCase();
+  return /\b(debtor|creditor|payer|payee|customer|consumer|shopper|employee|merchant)\b/.test(r) && !/agent|bank|psp|acquirer|issuer|switch/.test(r);
+}
+
+export function deriveHopLaymanLabel(hop: TransactionHop, schema?: MessageSchemaDef, actors?: ActorNode[]): HopLaymanLabel {
   const fmt = (hop.formatId || '').toLowerCase();
   const badge = hop.badgeText || schema?.shortCode || fmt;
+  const fromA = actors?.find((a) => a.id === hop.fromActorId);
+  const toA = actors?.find((a) => a.id === hop.toActorId);
+  const fromCustomer = isCustomerEdge(fromA);
+  const toCustomer = isCustomerEdge(toA);
 
-  if (hop.isException && (fmt.startsWith('pacs.002') || fmt.startsWith('pain.002') || fmt.startsWith('admi.002'))) {
+  if (hop.isException && (fmt.startsWith('pacs.002') || fmt.startsWith('pain.002') || fmt.startsWith('admi.002') || fmt === 'upi.ack.1.0')) {
     return { actionTitle: 'Gatekeeper Rejection', technicalBadge: badge, roleCategory: 'Exception' };
+  }
+  if (fmt === 'upi.ack.1.0' || (fmt.startsWith('pain.002') && !hop.isException)) {
+    return { actionTitle: 'Bank Gateway Acknowledgment', technicalBadge: badge, roleCategory: 'Handshake' };
   }
   if (fmt.startsWith('pacs.004') || fmt.startsWith('pacs.007') || fmt.startsWith('pain.007') || fmt === 'sfms.ifn298.n07' || fmt === 'bacs.arudd.advice') {
     return { actionTitle: 'Settled Money Return', technicalBadge: badge, roleCategory: 'Return' };
@@ -34,6 +47,12 @@ export function deriveHopLaymanLabel(hop: TransactionHop, schema?: MessageSchema
     return { actionTitle: 'Auto-Pay Mandate Setup', technicalBadge: badge, roleCategory: 'Mandate' };
   }
   if (fmt.startsWith('pain.008')) return { actionTitle: 'Merchant Pull Request', technicalBadge: badge, roleCategory: 'Initiation' };
+  if (fmt === 'upi.reqpay.1.0' || fmt === 'imps.reqpay.1.0') {
+    return { actionTitle: fromCustomer ? 'Payment Order to Bank' : 'Bank-to-Bank Money Move', technicalBadge: badge, roleCategory: fromCustomer ? 'Initiation' : 'Settlement' };
+  }
+  if (fmt === 'upi.resppay.1.0' || fmt === 'imps.resppay.1.0') {
+    return { actionTitle: toCustomer ? 'Customer Credit & Alert' : 'Settlement Confirmation', technicalBadge: badge, roleCategory: toCustomer ? 'Alert' : 'Handshake' };
+  }
   if (fmt.startsWith('pain.001') || fmt.startsWith('upi.reqpay') || fmt.includes('pisp') || fmt.includes('open-banking')) {
     return { actionTitle: 'Payment Order to Bank', technicalBadge: badge, roleCategory: 'Initiation' };
   }
@@ -52,13 +71,13 @@ export function deriveHopLaymanLabel(hop: TransactionHop, schema?: MessageSchema
     return { actionTitle: 'Bank Liquidity Cover Move', technicalBadge: badge, roleCategory: 'Settlement' };
   }
   if (fmt.startsWith('pacs.003') || fmt.startsWith('pacs.010')) return { actionTitle: 'Bank-to-Bank Bill Pull', technicalBadge: badge, roleCategory: 'Settlement' };
-  if (fmt.startsWith('pacs.008') || fmt === 'swift.mt103' || fmt === 'imps.reqpay.1.0' || fmt === 'iso8583.0200' || fmt.startsWith('cain.003') || fmt.startsWith('pacs.029')) {
+  if (fmt.startsWith('pacs.008') || fmt === 'swift.mt103' || fmt === 'iso8583.0200' || fmt.startsWith('cain.003') || fmt.startsWith('pacs.029')) {
     return { actionTitle: 'Bank-to-Bank Money Move', technicalBadge: badge, roleCategory: 'Settlement' };
   }
-  if (fmt.startsWith('pacs.002') || fmt.startsWith('pain.002') || fmt.startsWith('pain.012') || fmt === 'pix.auto.pain012' || fmt === 'sfms.ifn298.n04' || fmt.startsWith('admi.007') || fmt.startsWith('iso8583.08') || fmt === 'upi.resppay.1.0' || fmt === 'imps.resppay.1.0' || fmt === 'iso8583.0210') {
-    return { actionTitle: hop.isException ? 'Gatekeeper Rejection' : 'Settlement Confirmation', technicalBadge: badge, roleCategory: 'Handshake' };
+  if (fmt.startsWith('pacs.002') || fmt.startsWith('pain.012') || fmt === 'pix.auto.pain012' || fmt === 'sfms.ifn298.n04' || fmt.startsWith('admi.007') || fmt.startsWith('iso8583.08') || fmt === 'iso8583.0210') {
+    return { actionTitle: hop.isException ? 'Gatekeeper Rejection' : toCustomer ? 'Customer Credit & Alert' : 'Settlement Confirmation', technicalBadge: badge, roleCategory: 'Handshake' };
   }
-  if (fmt.startsWith('camt.054') || fmt === 'sfms.ifn298.n10' || fmt.includes('webhook')) return { actionTitle: 'Instant Account Alert', technicalBadge: badge, roleCategory: 'Alert' };
+  if (fmt.startsWith('camt.054') || fmt === 'sfms.ifn298.n10' || fmt.includes('webhook')) return { actionTitle: 'Customer Credit & Alert', technicalBadge: badge, roleCategory: 'Alert' };
   if (fmt.startsWith('camt.053') || fmt.startsWith('camt.052')) return { actionTitle: 'End-of-Day Bank Statement', technicalBadge: badge, roleCategory: 'Statement' };
   if (fmt.startsWith('remt.')) return { actionTitle: 'Attached Invoice Breakdown', technicalBadge: badge, roleCategory: 'Remittance' };
   if (fmt.startsWith('acmt.')) return { actionTitle: 'Account Admin Update', technicalBadge: badge, roleCategory: 'eBAM' };

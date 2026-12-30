@@ -171,7 +171,7 @@ export function MobileRelayStage(props: MobileRelayStageProps) {
                       <div className="flex flex-1 flex-wrap gap-1">
                         {edgeHops.map(({ hop, index }) => {
                           const isCurrent = index === activeHopIndex;
-                          const lbl = deriveHopLaymanLabel(hop, schemas[hop.formatId]);
+                          const lbl = deriveHopLaymanLabel(hop, schemas[hop.formatId], actors);
                           const rev = hop.fromActorId === nextActor.id;
                           return (
                             <button

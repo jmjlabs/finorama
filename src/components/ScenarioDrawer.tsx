@@ -7,6 +7,7 @@ import {
   GOAL_GROUP_LABELS,
   GOAL_GROUP_ORDER,
 } from '../engine/ecosystemNavigator';
+import { COUNTRIES } from '../rails';
 import { START_HERE_ITEMS } from '../scenarios/goalGroups';
 import type { CountryCode, RailDefinition } from '../types/rails';
 import type { PillarId, ScenarioDefinition } from '../types/simulator';
@@ -28,6 +29,9 @@ const GLOBAL_FILTERS: Array<{ id: GlobalFilter; label: string }> = [
   { id: 'CROSS_RAIL', label: 'Cross-Rail' },
 ];
 
+const ECOSYSTEM_ORDER = ['GLOBAL', 'IN', 'US', 'EU', 'GB', 'BR'];
+const SHORT_ECOSYSTEM: Record<string, string> = { GLOBAL: 'Global', IN: 'India', US: 'US', EU: 'Eurozone', GB: 'UK', BR: 'Brazil' };
+
 interface ScenarioDrawerProps {
   isMobile?: boolean;
   scenarios: ScenarioDefinition[];
@@ -39,6 +43,7 @@ interface ScenarioDrawerProps {
   selectedSlug: string;
   isOpen: boolean;
   onToggleOpen: () => void;
+  onSelectCountry: (code: CountryCode) => void;
   onSelectRail: (railId: string) => void;
   onSelectScenario: (slug: string) => void;
   onSwitchToGlobal: () => void;
@@ -46,7 +51,7 @@ interface ScenarioDrawerProps {
 
 export function ScenarioDrawer({
   isMobile = false, scenarios, countryCode, countryFlag, countryName, ecosystemRails, activeRail,
-  selectedSlug, isOpen, onToggleOpen, onSelectRail, onSelectScenario, onSwitchToGlobal,
+  selectedSlug, isOpen, onToggleOpen, onSelectCountry, onSelectRail, onSelectScenario, onSwitchToGlobal,
 }: ScenarioDrawerProps) {
   const [query, setQuery] = useState('');
   const [globalFilter, setGlobalFilter] = useState<GlobalFilter>('ALL');
@@ -117,13 +122,10 @@ export function ScenarioDrawer({
     if (isMobile) onToggleOpen();
   };
 
-  const renderRow = (s: ScenarioDefinition) => (
-    <li key={s.slug}>
-      <button type="button" onClick={() => pickScenario(s.slug)} className={`w-full rounded-md border px-2 py-1.5 text-left text-[11px] transition ${s.slug === selectedSlug ? 'border-indigo-500/60 bg-indigo-500/15 font-semibold text-[var(--fin-text)]' : 'border-transparent text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)] hover:text-[var(--fin-text)]'}`}>
-        <span className="block truncate">#{String(s.number).padStart(2, '0')} {getScenarioDisplayTitle(s, activeRail)}</span>
-      </button>
-    </li>
-  );
+  const renderRow = (s: ScenarioDefinition) => {
+    const active = s.slug === selectedSlug;
+    return <li key={s.slug}><button type="button" onClick={() => pickScenario(s.slug)} className={`w-full rounded-md border px-2 py-1.5 text-left text-[11px] transition ${active ? 'border-indigo-500/60 bg-indigo-500/15 font-semibold text-[var(--fin-text)]' : 'border-transparent text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)] hover:text-[var(--fin-text)]'}`}><span className="block truncate">#{String(s.number).padStart(2, '0')} {getScenarioDisplayTitle(s, activeRail)}</span></button></li>;
+  };
 
   const aside = (
     <aside className={`flex flex-col border-r border-[var(--fin-border)] bg-[var(--fin-surface)] ${isMobile ? 'h-full w-[90vw] max-w-sm shadow-2xl' : 'w-72 shrink-0'}`} onClick={(e) => e.stopPropagation()}>
@@ -136,17 +138,17 @@ export function ScenarioDrawer({
         </button>
       </div>
 
-      <div className="border-b border-[var(--fin-border)] p-2">
+      <div className="space-y-2 border-b border-[var(--fin-border)] p-2">
+        <div className="grid grid-cols-3 gap-1" role="tablist" aria-label="Payment Ecosystems">
+          {ECOSYSTEM_ORDER.map((code) => {
+            const c = COUNTRIES.find((x) => x.code === code);
+            if (!c) return null;
+            return <button key={c.code} type="button" role="tab" aria-selected={c.code === countryCode} onClick={() => onSelectCountry(c.code)} className={`rounded-md border px-1.5 py-1 text-[10px] font-semibold transition ${c.code === countryCode ? 'border-indigo-500 bg-indigo-500 text-white' : 'border-[var(--fin-border)] bg-[var(--fin-bg)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'}`}>{c.flagEmoji} {SHORT_ECOSYSTEM[c.code] ?? c.code}</button>;
+          })}
+        </div>
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[var(--fin-text-muted)]" />
-          <input
-            ref={searchRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search all 60 (press /)..."
-            className="w-full rounded-md border border-[var(--fin-border)] bg-[var(--fin-bg)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--fin-text)] placeholder:text-[var(--fin-text-muted)] focus:border-indigo-500 focus:outline-none"
-          />
+          <input ref={searchRef} type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all 60 (press /)..." className="w-full rounded-md border border-[var(--fin-border)] bg-[var(--fin-bg)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--fin-text)] placeholder:text-[var(--fin-text-muted)] focus:border-indigo-500 focus:outline-none" />
         </div>
       </div>
 

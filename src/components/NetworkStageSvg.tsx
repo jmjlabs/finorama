@@ -102,7 +102,7 @@ export function NetworkStageSvg({
   const activeFrom = activeHop ? actorPos.get(activeHop.fromActorId) : undefined;
   const activeTo = activeHop ? actorPos.get(activeHop.toActorId) : undefined;
   const activeColor = activeHop ? getProtocolColor(activeHop, schemas[activeHop.formatId]) : '#6366F1';
-  const activeLabel = activeHop ? deriveHopLaymanLabel(activeHop, schemas[activeHop.formatId]) : undefined;
+  const activeLabel = activeHop ? deriveHopLaymanLabel(activeHop, schemas[activeHop.formatId], actors) : undefined;
   const swimlanes = resolveSwimlaneBounds({
     scenario, rail, actors, actorXPositions, stageWidth: width, activeHop, schemas,
   });

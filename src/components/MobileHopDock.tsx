@@ -1,9 +1,10 @@
 import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react';
 import { useState } from 'react';
 import { deriveHopLaymanLabel } from '../engine/laymanDecorator';
-import type { MessageSchemaDef, TransactionHop } from '../types/simulator';
+import type { ActorNode, MessageSchemaDef, TransactionHop } from '../types/simulator';
 
 interface MobileHopDockProps {
+  actors?: ActorNode[];
   hops: TransactionHop[];
   activeHopIndex: number;
   schemas: Record<string, MessageSchemaDef>;
@@ -14,11 +15,11 @@ interface MobileHopDockProps {
 }
 
 export function MobileHopDock({
-  hops, activeHopIndex, schemas, isPlaying, onTogglePlay, onStep, onSelectHop,
+  actors, hops, activeHopIndex, schemas, isPlaying, onTogglePlay, onStep, onSelectHop,
 }: MobileHopDockProps) {
   const [jumpOpen, setJumpOpen] = useState(false);
   const activeHop = hops[activeHopIndex];
-  const activeLabel = activeHop ? deriveHopLaymanLabel(activeHop, schemas[activeHop.formatId]) : undefined;
+  const activeLabel = activeHop ? deriveHopLaymanLabel(activeHop, schemas[activeHop.formatId], actors) : undefined;
 
   return (
     <>
@@ -33,7 +34,7 @@ export function MobileHopDock({
             </div>
             <div className="space-y-1.5">
               {hops.map((hop, idx) => {
-                const lbl = deriveHopLaymanLabel(hop, schemas[hop.formatId]);
+                const lbl = deriveHopLaymanLabel(hop, schemas[hop.formatId], actors);
                 const active = idx === activeHopIndex;
                 return (
                   <button

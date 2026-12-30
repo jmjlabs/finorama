@@ -2,13 +2,14 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Ban } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { deriveHopLaymanLabel } from '../engine/laymanDecorator';
 import type { RailFieldPatch } from '../types/rails';
-import type { LineageStatus, MessageSchemaDef, TransactionHop } from '../types/simulator';
+import type { ActorNode, LineageStatus, MessageSchemaDef, TransactionHop } from '../types/simulator';
 import type { ReadingDepth } from './ControlDeck';
 
 export type ExplorerTab = 'active' | 'all' | 'changed';
 
 interface FieldExplorerPaneProps {
   isMobile?: boolean;
+  actors?: ActorNode[];
   schema: MessageSchemaDef;
   hop: TransactionHop;
   hopIndex: number;
@@ -40,6 +41,7 @@ const LINEAGE_COLORS: Record<LineageStatus, string> = {
 
 export function FieldExplorerPane({
   isMobile = false,
+  actors,
   schema,
   hop,
   hopIndex,
@@ -64,7 +66,7 @@ export function FieldExplorerPane({
   const overrideMap = new Map(hop.fieldOverrides.map((ov) => [ov.fieldId, ov]));
   const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
   const isSimple = readingDepth === 'simple';
-  const laymanLabel = deriveHopLaymanLabel(hop, schema);
+  const laymanLabel = deriveHopLaymanLabel(hop, schema, actors);
 
   useEffect(() => {
     if (!highlightedFieldId) return;

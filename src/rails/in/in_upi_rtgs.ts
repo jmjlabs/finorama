@@ -18,6 +18,7 @@ export const IN_NPCI_UPI: RailDefinition = {
   csmActorOverride: { name: 'NPCI UPI Switch', role: 'Central UPI Hub', identifier: 'NPCIINBB' },
   formatRemap: {
     'pain.001.001.09': 'upi.reqpay.1.0',
+    'pain.002.001.10': 'upi.ack.1.0',
     'pain.013.001.07': 'upi.reqpay.1.0',
     'pacs.008.001.08': 'upi.reqpay.1.0',
     'pacs.002.001.10': 'upi.resppay.1.0',
@@ -28,6 +29,7 @@ export const IN_NPCI_UPI: RailDefinition = {
       label: 'NPCI upi:ReqPay XML',
       remap: {
         'pain.001.001.09': 'upi.reqpay.1.0',
+        'pain.002.001.10': 'upi.ack.1.0',
         'pain.013.001.07': 'upi.reqpay.1.0',
         'pacs.008.001.08': 'upi.reqpay.1.0',
         'pacs.002.001.10': 'upi.resppay.1.0',
@@ -56,6 +58,16 @@ export const IN_NPCI_UPI: RailDefinition = {
         : a
     ),
     hops: hops.map((h) => {
+      if (h.formatId === 'upi.ack.1.0') {
+        return {
+          ...h,
+          badgeText: 'upi:Ack',
+          fieldOverrides: [
+            { fieldId: 'api', value: 'ReqPay', lineage: 'BORN' },
+            { fieldId: 'err', value: h.isException ? 'U30' : '', lineage: 'BORN' },
+          ],
+        };
+      }
       if (h.formatId === 'upi.reqpay.1.0') {
         return {
           ...h,
