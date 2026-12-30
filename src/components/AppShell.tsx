@@ -32,6 +32,7 @@ import { ScenarioDrawer } from './ScenarioDrawer';
 import { StageScreenPeekBar } from './StageScreenPeekBar';
 import { StoryDockPanel } from './StoryDockPanel';
 import { StoryEnvelopeCard } from './StoryEnvelopeCard';
+import { StoryStepPlumbingCard } from './StoryStepPlumbingCard';
 import { WirePayloadPane, type WireViewMode } from './WirePayloadPane';
 
 type MobileTab = 'stage' | 'fields' | 'wire';
@@ -184,7 +185,7 @@ export function AppShell() {
         )}
         {isMobile ? (
           viewMode === 'story' ? (
-            <><div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-20"><MobileStoryCard actors={actors} hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} />{showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}<MobileRelayStage {...stageProps} /><div className="px-3"><StoryEnvelopeCard compact summary={envelopeSummary} technicalBadge={activeLabel.technicalBadge} onInspectWire={() => applyViewMode('tech')} /></div></div><MobileHopDock actors={actors} hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} /></>
+            <><div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pb-24"><div className="px-3 pt-2"><StoryStepPlumbingCard compact actors={actors} hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} plumbing={plumbing} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} /></div>{showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}<MobileRelayStage {...stageProps} /><div className="px-3"><StoryEnvelopeCard compact summary={envelopeSummary} technicalBadge={activeLabel.technicalBadge} onInspectWire={() => applyViewMode('tech')} /></div></div><MobileHopDock actors={actors} hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} /></>
           ) : (
             <><div className="grid shrink-0 grid-cols-3 border-b border-[var(--fin-border)] bg-[var(--fin-surface)] text-[11px] font-semibold">{([['stage', '1. Stage'], ['fields', `2. Fields (${effectiveSchema.fields.length})`], ['wire', '3. Wire Code']] as const).map(([id, lbl]) => <button key={id} type="button" onClick={() => setMobileTab(id)} className={`min-h-11 border-b-2 px-1 transition ${mobileTab === id ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-[var(--fin-text-muted)]'}`}>{lbl}</button>)}</div><div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-20">{mobileTab === 'stage' && (<><MobileStoryCard actors={actors} hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} /><MobileRelayStage {...stageProps} /></>)}{mobileTab === 'fields' && fieldPane}{mobileTab === 'wire' && wirePane}</div><MobileHopDock actors={actors} hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} /></>
           )

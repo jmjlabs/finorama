@@ -14,14 +14,14 @@ export function AcronymDecoderPopover({ term, onClose, onSelectTerm }: AcronymDe
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Payment Jargon & Acronym Decoder"
     >
       <div
-        className="w-full max-w-lg rounded-xl border border-[var(--fin-border)] bg-[var(--fin-surface)] p-4 text-[var(--fin-text)] shadow-2xl"
+        className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-[var(--fin-border)] bg-[var(--fin-surface)] p-4 text-[var(--fin-text)] shadow-2xl safe-area-pb sm:rounded-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[var(--fin-border)] pb-2.5">
@@ -35,7 +35,7 @@ export function AcronymDecoderPopover({ term, onClose, onSelectTerm }: AcronymDe
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)]"
+            className="flex min-h-9 min-w-9 items-center justify-center rounded-lg p-1 text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)]"
             aria-label="Close decoder"
           >
             <X className="h-4 w-4" />
