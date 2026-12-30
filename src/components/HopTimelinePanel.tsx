@@ -44,7 +44,7 @@ export function HopTimelinePanel({
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--fin-text-muted)]">
-              Payment Steps
+              Payment Steps <span className="ml-1 font-mono text-[8.5px] font-normal opacity-75">[← / → or ↑ / ↓]</span>
             </div>
             <div className="text-xs font-semibold text-[var(--fin-text)]">
               Step {activeHopIndex + 1} of {hops.length}

@@ -1,6 +1,7 @@
-import { AlertTriangle, ArrowLeft, ArrowRight, Ban } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { AlertTriangle, ArrowRight, Ban, ChevronDown, ChevronUp, Landmark } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { deriveHopLaymanLabel } from '../engine/laymanDecorator';
+import type { HopPlumbingDetails } from '../engine/settlementPlumbingResolver';
 import type { RailFieldPatch } from '../types/rails';
 import type { ActorNode, LineageStatus, MessageSchemaDef, TransactionHop } from '../types/simulator';
 import type { ReadingDepth } from './ControlDeck';
@@ -22,7 +23,7 @@ interface FieldExplorerPaneProps {
   highlightedFieldId?: string;
   patchesByField?: Map<string, RailFieldPatch>;
   forbiddenIds?: Set<string>;
-  onStep: (delta: number) => void;
+  plumbing?: HopPlumbingDetails;
   onChangeReadingDepth: (depth: ReadingDepth) => void;
   onChangeTab: (tab: ExplorerTab) => void;
   onHighlightField: (fieldId?: string) => void;
@@ -54,7 +55,7 @@ export function FieldExplorerPane({
   highlightedFieldId,
   patchesByField,
   forbiddenIds,
-  onStep,
+  plumbing,
   onChangeReadingDepth,
   onChangeTab,
   onHighlightField,
@@ -65,6 +66,7 @@ export function FieldExplorerPane({
 }: FieldExplorerPaneProps) {
   const overrideMap = new Map(hop.fieldOverrides.map((ov) => [ov.fieldId, ov]));
   const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
+  const [plumbingOpen, setPlumbingOpen] = useState(false);
   const isSimple = readingDepth === 'simple';
   const laymanLabel = deriveHopLaymanLabel(hop, schema, actors);
 
@@ -117,27 +119,22 @@ export function FieldExplorerPane({
         </div>
         <p className="mt-1 text-[11px] leading-relaxed text-[var(--fin-text-muted)]">{hop.plainStory}</p>
 
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => onStep(-1)}
-            disabled={hopIndex <= 0}
-            className="inline-flex items-center gap-1 rounded border border-[var(--fin-border)] bg-[var(--fin-surface)] px-2 py-1 text-[10.5px] font-medium text-[var(--fin-text)] disabled:opacity-40"
-          >
-            <ArrowLeft className="h-3 w-3" /> Prev
-          </button>
-          <span className="font-mono text-[10px] text-[var(--fin-text-muted)]">{hop.elapsedTime}</span>
-          <button
-            type="button"
-            onClick={() => onStep(1)}
-            disabled={hopIndex >= hopCount - 1}
-            className="inline-flex items-center gap-1 rounded bg-indigo-500 px-3 py-1 text-[10.5px] font-semibold text-white transition hover:bg-indigo-400 disabled:opacity-40"
-          >
-            {hopIndex >= hopCount - 1 ? `Done (Step ${hopIndex + 1} of ${hopCount})` : `Next Hop`}
-            {hopIndex < hopCount - 1 && <ArrowRight className="h-3 w-3" />}
-            {hopIndex < hopCount - 1 && <span className="opacity-80">(Step {hopIndex + 1} of {hopCount})</span>}
-          </button>
-        </div>
+        {plumbing && (
+          <div className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-2 py-1 text-[10px]">
+            <button type="button" onClick={() => setPlumbingOpen((o) => !o)} className="flex w-full items-center justify-between gap-2 font-semibold text-amber-300">
+              <span className="inline-flex items-center gap-1"><Landmark className="h-3 w-3" /> Central-Bank &amp; Settlement Plumbing</span>
+              {plumbingOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            </button>
+            {plumbingOpen && (
+              <div className="mt-1.5 space-y-1 border-t border-amber-500/20 pt-1 text-[var(--fin-text-muted)]">
+                <p><strong className="text-[var(--fin-text)]">Accounts:</strong> {plumbing.settlementAccountWhere}</p>
+                <p><strong className="text-[var(--fin-text)]">Settlement:</strong> {plumbing.howBanksActuallySettle}</p>
+                <p><strong className="text-emerald-400">Customer:</strong> {plumbing.customerLedgerStatus}</p>
+                <p><strong className="text-sky-400">Central Bank:</strong> {plumbing.centralBankMoneyStatus}</p>
+              </div>
+            )}
+          </div>
+        )}
 
         {!isSimple && hop.strippedFromPrevious && hop.strippedFromPrevious.length > 0 && (
           <div className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-[10.5px] text-amber-300">

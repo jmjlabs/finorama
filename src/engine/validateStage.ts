@@ -1,4 +1,4 @@
-import { RAIL_REGISTRY } from '../rails';
+import { RAIL_LIST, RAIL_REGISTRY } from '../rails';
 import { SCENARIO_LIST } from '../scenarios';
 import { SCHEMA_REGISTRY } from '../schemas';
 import type { ActorNode, TransactionInputs } from '../types/simulator';
@@ -6,6 +6,7 @@ import { partitionRailsForScenario, resolveEcosystemSelection, resolveRailSelect
 import { dispatchPayloadSynthesis } from './payloadDispatcher';
 import { applyCountryAndRailToFlow, getEffectiveSchema } from './railResolver';
 import { resolveScreenPeek } from './screenPeekResolver';
+import { resolveHopPlumbingDetails } from './settlementPlumbingResolver';
 import { extractStoryEnvelopeFacts } from './storyEnvelopeExtractor';
 import { resolveSwimlaneBounds } from './trustZoneResolver';
 import { decodeUrlState, encodeUrlState } from './urlState';
@@ -142,6 +143,33 @@ export function validateStageOverlays(
     const entry = otherDomainRails.find((o) => o.rail.railId === otherId);
     if (!entry || !entry.reason || !entry.suggestedScenarioNumber) {
       errs.push(`IN #01 missing well-formed otherDomainRails entry "${otherId}".`);
+    }
+  }
+
+  // Verify resolveHopPlumbingDetails across all registered rails & all 60 scenarios
+  for (const rail of RAIL_LIST) {
+    const p = resolveHopPlumbingDetails({
+      scenario: s01, rail, actors: s01.buildActors(makeInputs(s01.defaultInputs), {}),
+      hops: s01.buildHops(makeInputs(s01.defaultInputs), {}), currentHopIndex: 0,
+      inputs: makeInputs(s01.defaultInputs),
+    });
+    if (!p.operationalDetail || !p.settlementAccountWhere || !p.howBanksActuallySettle || !p.customerLedgerStatus || !p.centralBankMoneyStatus || !p.feeAndSchemeRuleLabel) {
+      errs.push(`Incomplete plumbing details for rail "${rail.railId}".`);
+    }
+  }
+  for (const sc of SCENARIO_LIST) {
+    const inps = makeInputs(sc.defaultInputs);
+    const opts = Object.fromEntries(sc.controls.map((c) => [c.id, c.defaultValue]));
+    const actors = sc.buildActors(inps, opts);
+    const hops = sc.buildHops(inps, opts);
+    for (let i = 0; i < hops.length; i += 1) {
+      const schema = SCHEMA_REGISTRY[hops[i].formatId];
+      const p = resolveHopPlumbingDetails({ scenario: sc, rail: RAIL_REGISTRY.GLOBAL_ISO20022, actors, hops, currentHopIndex: i, inputs: inps, schema });
+      if (!p.centralBankMoneyStatus.trim() || !p.customerLedgerStatus.trim()) errs.push(`Blank plumbing status on #${sc.number} hop ${i}.`);
+      const env = extractStoryEnvelopeFacts({ hop: hops[i], schema, actors, inputs: inps, feeAndSchemeRuleLabel: p.feeAndSchemeRuleLabel });
+      if (env.addedHere && /\bdbtrNm\b|\bdbtrAcctIban\b|\bcdtrAcctIban\b/.test(env.addedHere)) {
+        errs.push(`Raw camelCase fieldId leaked into StoryEnvelopeCard on #${sc.number} hop ${i}: ${env.addedHere}`);
+      }
     }
   }
 

@@ -29,14 +29,33 @@ const CODE_GLOSSARY: Record<string, string> = {
   AM04: 'Rejected — insufficient funds',
 };
 
+function humanizeFieldId(fieldId: string): string {
+  const spaced = fieldId
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\bNm\b/g, 'Name')
+    .replace(/\bAmt\b/g, 'Amount')
+    .replace(/\bAcct\b/g, 'Account')
+    .replace(/\bDbtr\b/g, 'Payer')
+    .replace(/\bCdtr\b/g, 'Receiver')
+    .replace(/\bAgt\b/g, 'Bank')
+    .replace(/\bIban\b/gi, 'IBAN')
+    .replace(/\bBic\b/gi, 'BIC')
+    .replace(/\bUetr\b/gi, 'Tracking ID')
+    .trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
 export function extractStoryEnvelopeFacts(ctx: {
   hop: TransactionHop;
   schema?: MessageSchemaDef;
   actors: ActorNode[];
   inputs: TransactionInputs;
+  feeAndSchemeRuleLabel?: string;
 }): StoryEnvelopeSummary {
-  const { hop, schema, actors, inputs } = ctx;
+  const { hop, schema, actors, inputs, feeAndSchemeRuleLabel } = ctx;
   const ovMap = new Map(hop.fieldOverrides.map((o) => [o.fieldId, o]));
+  const fieldById = new Map((schema?.fields ?? []).map((f) => [f.id, f]));
   const actorById = new Map(actors.map((a) => [a.id, a]));
   const fromName = actorById.get(hop.fromActorId)?.name ?? inputs.senderName;
   const toName = actorById.get(hop.toActorId)?.name ?? inputs.receiverName;
@@ -57,13 +76,15 @@ export function extractStoryEnvelopeFacts(ctx: {
   const sttlmOv = ovMap.get('sttlmMtd');
   const de39Ov = ovMap.get('de39') ?? ovMap.get('errCode');
   const ruleCode = chrgOv?.value ?? sttlmOv?.value ?? de39Ov?.value;
-  const ruleText = ruleCode && CODE_GLOSSARY[ruleCode]
+  const ruleText = feeAndSchemeRuleLabel
+    ? feeAndSchemeRuleLabel
+    : ruleCode && CODE_GLOSSARY[ruleCode]
     ? `${CODE_GLOSSARY[ruleCode]} (${ruleCode})`
     : ruleCode
     ? `Rule code: ${ruleCode}`
     : hop.isException
     ? 'Exception path — funds held or returned'
-    : 'Standard scheme settlement rules';
+    : 'Deferred/Gross Scheme Rules';
 
   const trackVal =
     ovMap.get('uetr')?.value ?? ovMap.get('endToEndId')?.value ?? ovMap.get('e2eid')?.value ??
@@ -85,11 +106,19 @@ export function extractStoryEnvelopeFacts(ctx: {
 
   const stamped = hop.fieldOverrides.filter((o) => o.lineage === 'BORN' || o.lineage === 'TRANSFORMED');
   const addedHere = stamped.length > 0
-    ? stamped.slice(0, 2).map((o) => o.transformationNote || `${o.fieldId}: ${o.value}`).join(' · ').slice(0, 96)
+    ? stamped
+        .slice(0, 2)
+        .map((o) => {
+          if (o.transformationNote) return o.transformationNote;
+          const humanLabel = fieldById.get(o.fieldId)?.label ?? humanizeFieldId(o.fieldId);
+          return `${humanLabel}: ${o.value}`;
+        })
+        .join(' · ')
+        .slice(0, 120)
     : undefined;
 
   const keptPrivate = hop.strippedFromPrevious && hop.strippedFromPrevious.length > 0
-    ? `${hop.strippedFromPrevious[0].fieldLabel} — ${hop.strippedFromPrevious[0].reason}`.slice(0, 96)
+    ? `${hop.strippedFromPrevious[0].fieldLabel} — ${hop.strippedFromPrevious[0].reason}`.slice(0, 120)
     : undefined;
 
   return { facts, addedHere, keptPrivate };
