@@ -9,8 +9,11 @@ import {
 } from './ecosystemNavigator';
 import { synthesizeIso8583Payload } from './iso8583Synthesizer';
 import { synthesizeJsonPayload } from './jsonSynthesizer';
+import { deriveHopLaymanLabel } from './laymanDecorator';
 import { applyCountryAndRailToFlow, autoResolveRail, getEffectiveSchema } from './railResolver';
 import { synthesizeFixedTextPayload, synthesizeSwiftMtPayload } from './textFormatSynthesizer';
+import { resolveActorVaultBadges, type NostroChairPerspective } from './vaultAccountResolver';
+import { formatWireSubtitles } from './wireSubtitleFormatter';
 import { synthesizeXmlPayload } from './xmlSynthesizer';
 
 export function validateEcosystemNavigation(
@@ -58,6 +61,10 @@ export function validateEcosystemNavigation(
           : schema.syntax === 'SWIFT_MT'
           ? synthesizeSwiftMtPayload(schema, hop, effectiveInputs, new Set(), forbiddenIds)
           : synthesizeXmlPayload(schema, hop, effectiveInputs, new Set(), forbiddenIds);
+      const lbl = deriveHopLaymanLabel(hop, schema);
+      if (!lbl.actionTitle.trim() || !lbl.technicalBadge.trim()) {
+        errs.push(`Empty layman label for (${countryCode}, ${railId}, #${scenarioNum}, ${hop.formatId}).`);
+      }
       if (!out.rawText.trim()) errs.push(`Empty wire output for (${countryCode}, ${railId}, #${scenarioNum}, ${hop.formatId}).`);
       return { formatId: hop.formatId, text: out.rawText };
     });
@@ -170,6 +177,47 @@ export function validateEcosystemNavigation(
   const upiMf = synthUpiAmount(50000, 'Mutual Fund SIP');
   if (upiMf.find((x) => x.id === 'upi.reqpay.autopay.1.0')?.text.includes('ENC_MPIN_AFA_ABOVE_CAP')) {
     errs.push('IN_NPCI_UPI_AUTOPAY unexpectedly injected AFA PIN for INR 50,000 MF SIP (<= 1,00,000 cap).');
+  }
+
+  // 9. Layman labels across all 60 scenarios + Vault/Nostro perspectives + Wire subtitles
+  for (const sc of SCENARIO_LIST) {
+    const inputs = makeInputs(sc.defaultInputs);
+    const opts = Object.fromEntries(sc.controls.map((c) => [c.id, c.defaultValue]));
+    for (const hop of sc.buildHops(inputs, opts)) {
+      const lbl = deriveHopLaymanLabel(hop, SCHEMA_REGISTRY[hop.formatId]);
+      if (!lbl.actionTitle.trim() || !lbl.technicalBadge.trim()) errs.push(`Blank layman label on #${sc.number} ${hop.id}.`);
+    }
+  }
+  const chairs: NostroChairPerspective[] = ['ORIGIN_CHAIR', 'CORRESPONDENT_CHAIR', 'THIRD_PARTY_LORO'];
+  const vaultCases: Array<[string, string, number]> = [
+    ['IN', 'IN_NPCI_UPI', 1], ['IN', 'IN_RBI_NEFT', 1], ['GB', 'GB_PAYUK_BACS', 2],
+    ['US', 'US_NACHA_ACH', 2], ['US', 'US_FEDWIRE', 12], ['GLOBAL', 'GLOBAL_SWIFT_CBPR', 3], ['GLOBAL', 'GLOBAL_SWIFT_CBPR', 4],
+  ];
+  for (const [cc, rId, n] of vaultCases) {
+    const sc = byNum.get(n)!;
+    const rail = RAIL_REGISTRY[rId];
+    const { actors, hops } = applyCountryAndRailToFlow({ countryCode: cc, rail, scenario: sc, inputs: makeInputs(sc.defaultInputs), options: {} });
+    for (const chair of chairs) {
+      const v = resolveActorVaultBadges({ scenario: sc, rail, actors, hops, currentHopIndex: 0, chairPerspective: chair });
+      if (Object.keys(v.badges).length === 0) errs.push(`No vault badges resolved for (${cc}, ${rId}, #${n}, ${chair}).`);
+      if ((n === 3 || n === 4) && !v.hasCorrespondentAccount) errs.push(`Correspondent flag missing for #${n} (${chair}).`);
+    }
+  }
+  const syntaxSamples = ['pacs.008.001.08', 'iso8583.0100', 'nacha.ach.file', 'swift.mt103', 'openbanking.pisp.order'];
+  for (const fid of syntaxSamples) {
+    const schema = SCHEMA_REGISTRY[fid];
+    if (!schema) continue;
+    const hop = { hopNumber: 1, id: `sub-${fid}`, fromActorId: 'a', toActorId: 'b', elapsedTime: 't+0', formatId: fid, badgeText: fid, headline: 'Test', plainStory: 'Test', fieldOverrides: [] };
+    const inps = makeInputs({});
+    const out = schema.syntax === 'ISO8583' ? synthesizeIso8583Payload(schema, hop)
+      : schema.syntax === 'JSON' ? synthesizeJsonPayload(schema, hop)
+      : schema.syntax === 'FIXED_TEXT' ? synthesizeFixedTextPayload(schema, hop)
+      : schema.syntax === 'SWIFT_MT' ? synthesizeSwiftMtPayload(schema, hop, inps)
+      : synthesizeXmlPayload(schema, hop, inps);
+    const before = out.rawText;
+    const subs = formatWireSubtitles(out, schema, hop.fieldOverrides);
+    if (Object.keys(subs).length === 0) errs.push(`wireSubtitleFormatter returned empty map for ${fid}.`);
+    if (out.rawText !== before || before.includes(' // ')) errs.push(`wireSubtitleFormatter mutated rawText for ${fid}.`);
   }
 
   return errs;

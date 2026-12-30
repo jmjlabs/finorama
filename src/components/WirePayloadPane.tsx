@@ -3,11 +3,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MessageSchemaDef, SynthesizedWireResult } from '../types/simulator';
 import type { ReadingDepth } from './ControlDeck';
 
+export type WireViewMode = 'translated' | 'raw';
+
 interface WirePayloadPaneProps {
   schema: MessageSchemaDef;
   result: SynthesizedWireResult;
+  subtitles: Record<number, string>;
   readingDepth: ReadingDepth;
+  wireViewMode: WireViewMode;
   highlightedFieldId?: string;
+  onChangeWireViewMode: (mode: WireViewMode) => void;
+  onDecodeTerm: (code: string) => void;
   onSelectField: (fieldId?: string) => void;
   onSwitchToTechnical: () => void;
 }
@@ -23,28 +29,28 @@ const SYNTAX_BADGE_STYLE: Record<MessageSchemaDef['syntax'], string> = {
 export function WirePayloadPane({
   schema,
   result,
+  subtitles,
   readingDepth,
+  wireViewMode,
   highlightedFieldId,
+  onChangeWireViewMode,
+  onDecodeTerm,
   onSelectField,
   onSwitchToTechnical,
 }: WirePayloadPaneProps) {
-  const [copied, setCopied] = useState(false);
+  const [copiedMode, setCopiedMode] = useState<'raw' | 'notes' | null>(null);
   const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const isSimple = readingDepth === 'simple';
+  const showNotes = wireViewMode === 'translated';
 
   const { visibleLines, bahHidden } = useMemo(() => {
-    if (!isSimple || schema.syntax !== 'XML') {
-      return { visibleLines: result.lines, bahHidden: false };
-    }
+    if (!isSimple || schema.syntax !== 'XML') return { visibleLines: result.lines, bahHidden: false };
     let inAppHdr = false;
     let hidden = false;
     const filtered = result.lines.filter((line) => {
       const trimmed = line.text.trim();
       if (trimmed.startsWith('<AppHdr')) { inAppHdr = true; hidden = true; return false; }
-      if (inAppHdr) {
-        if (trimmed === '</AppHdr>') inAppHdr = false;
-        return false;
-      }
+      if (inAppHdr) { if (trimmed === '</AppHdr>') inAppHdr = false; return false; }
       if (trimmed === '<BusMsgEnvlp>' || trimmed === '</BusMsgEnvlp>') return false;
       return true;
     });
@@ -54,35 +60,63 @@ export function WirePayloadPane({
   useEffect(() => {
     if (!highlightedFieldId) return;
     const match = visibleLines.find((line) => line.fieldId === highlightedFieldId);
-    if (match) {
-      lineRefs.current[match.lineNumber]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
+    if (match) lineRefs.current[match.lineNumber]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [highlightedFieldId, visibleLines]);
 
-  const handleCopy = async () => {
-    await navigator.clipboard?.writeText(result.rawText).catch(() => {});
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
+  const handleCopy = async (mode: 'raw' | 'notes') => {
+    const text =
+      mode === 'raw'
+        ? result.rawText
+        : visibleLines.map((l) => (subtitles[l.lineNumber] ? `${l.text}  // ${subtitles[l.lineNumber]}` : l.text)).join('\n');
+    await navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedMode(mode);
+    window.setTimeout(() => setCopiedMode(null), 1400);
   };
 
   return (
     <section className="flex min-h-0 flex-1 flex-col bg-[var(--fin-code-bg)]">
-      <div className="flex items-center justify-between border-b border-[var(--fin-border)] bg-[var(--fin-surface)] px-3 py-2">
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-[var(--fin-text)]">{schema.formatId}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--fin-border)] bg-[var(--fin-surface)] px-3 py-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => onDecodeTerm(schema.formatId)}
+            className="text-xs font-semibold text-[var(--fin-text)] hover:text-indigo-400 hover:underline"
+            title="Click to decode this format"
+          >
+            {schema.formatId}
+          </button>
           <span className={`rounded bg-[var(--fin-surface-2)] px-1.5 py-0.5 font-mono text-[10px] font-semibold ${SYNTAX_BADGE_STYLE[schema.syntax]}`}>
             {schema.syntax}
           </span>
+          <div className="ml-1 flex rounded border border-[var(--fin-border)] bg-[var(--fin-bg)] p-0.5 text-[9.5px]">
+            <button type="button" onClick={() => onChangeWireViewMode('translated')} className={`rounded px-1.5 py-0.5 font-medium ${showNotes ? 'bg-emerald-500/20 text-emerald-400' : 'text-[var(--fin-text-muted)]'}`}>
+              Translated (//)
+            </button>
+            <button type="button" onClick={() => onChangeWireViewMode('raw')} className={`rounded px-1.5 py-0.5 font-medium ${!showNotes ? 'bg-indigo-500/20 text-indigo-400' : 'text-[var(--fin-text-muted)]'}`}>
+              Raw Wire
+            </button>
+          </div>
           {bahHidden && (
             <button type="button" onClick={onSwitchToTechnical} className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-sky-400 hover:bg-sky-500/25">
               BAH hidden · Show
             </button>
           )}
         </div>
-        <button type="button" onClick={handleCopy} className="inline-flex items-center gap-1 rounded border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-0.5 text-[11px] text-[var(--fin-text)]">
-          {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
-          {copied ? 'Copied' : 'Copy'}
-        </button>
+
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => onDecodeTerm(schema.shortCode)} className="rounded border border-indigo-500/40 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-medium text-indigo-400 hover:bg-indigo-500/20">
+            🔤 Decode Jargon
+          </button>
+          <button type="button" onClick={() => handleCopy('raw')} className="inline-flex items-center gap-1 rounded border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-0.5 text-[10px] text-[var(--fin-text)]">
+            {copiedMode === 'raw' ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+            {copiedMode === 'raw' ? 'Copied' : 'Copy Raw'}
+          </button>
+          {showNotes && (
+            <button type="button" onClick={() => handleCopy('notes')} className="rounded border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-0.5 text-[10px] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]">
+              {copiedMode === 'notes' ? 'Copied' : 'w/ Notes'}
+            </button>
+          )}
+        </div>
       </div>
 
       {!isSimple && result.iso8583Bitmap && (
@@ -106,6 +140,7 @@ export function WirePayloadPane({
           const isHighlighted = Boolean(highlightedFieldId && line.fieldId === highlightedFieldId);
           const isRuler = schema.syntax === 'FIXED_TEXT' && (line.text.startsWith('TENS :') || line.text.startsWith('POS  :') || line.text.startsWith('---'));
           const isMtBlock = schema.syntax === 'SWIFT_MT' && (line.text.startsWith('{') || line.text === '-}');
+          const subtitle = showNotes ? subtitles[line.lineNumber] : undefined;
 
           return (
             <div
@@ -121,6 +156,11 @@ export function WirePayloadPane({
             >
               <span className="w-6 shrink-0 select-none text-right text-[var(--fin-text-muted)]">{line.lineNumber}</span>
               <span className="whitespace-pre">{line.text}</span>
+              {subtitle && (
+                <span className={`shrink-0 select-none whitespace-pre pl-3 text-[10.5px] italic text-emerald-400/70 ${schema.syntax === 'FIXED_TEXT' ? 'ml-2 border-l border-[var(--fin-border)]' : ''}`}>
+                  // {subtitle}
+                </span>
+              )}
             </div>
           );
         })}

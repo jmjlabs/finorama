@@ -1,5 +1,6 @@
 import { AlertTriangle, ArrowLeft, ArrowRight, Ban } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { deriveHopLaymanLabel } from '../engine/laymanDecorator';
 import type { RailFieldPatch } from '../types/rails';
 import type { LineageStatus, MessageSchemaDef, TransactionHop } from '../types/simulator';
 import type { ReadingDepth } from './ControlDeck';
@@ -25,6 +26,7 @@ interface FieldExplorerPaneProps {
   onHighlightField: (fieldId?: string) => void;
   onToggleOptional: (fieldId: string, currentlyActive: boolean) => void;
   onChangeCustomValue: (fieldId: string, value: string) => void;
+  onDecodeTerm: (code: string) => void;
 }
 
 const LINEAGE_COLORS: Record<LineageStatus, string> = {
@@ -53,10 +55,12 @@ export function FieldExplorerPane({
   onHighlightField,
   onToggleOptional,
   onChangeCustomValue,
+  onDecodeTerm,
 }: FieldExplorerPaneProps) {
   const overrideMap = new Map(hop.fieldOverrides.map((ov) => [ov.fieldId, ov]));
   const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
   const isSimple = readingDepth === 'simple';
+  const laymanLabel = deriveHopLaymanLabel(hop, schema);
 
   useEffect(() => {
     if (!highlightedFieldId) return;
@@ -99,11 +103,19 @@ export function FieldExplorerPane({
       <div className="border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-indigo-400">
                 Step {hopIndex + 1} of {hopCount}
               </span>
-              <h2 className="truncate text-xs font-semibold text-[var(--fin-text)]">{hop.headline}</h2>
+              <h2 className="truncate text-xs font-semibold text-[var(--fin-text)]">{laymanLabel.actionTitle}</h2>
+              <button
+                type="button"
+                onClick={() => onDecodeTerm(schema.formatId)}
+                className="shrink-0 rounded border border-indigo-500/30 bg-[var(--fin-bg)] px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-indigo-400 hover:bg-indigo-500/15"
+                title="Click to decode this format"
+              >
+                {laymanLabel.technicalBadge}
+              </button>
             </div>
           </div>
           {!isSimple && (

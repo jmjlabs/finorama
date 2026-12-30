@@ -1,9 +1,11 @@
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
-import type { TransactionHop } from '../types/simulator';
+import { deriveHopLaymanLabel } from '../engine/laymanDecorator';
+import type { MessageSchemaDef, TransactionHop } from '../types/simulator';
 
 interface HopScrubberProps {
   hops: TransactionHop[];
   activeHopIndex: number;
+  schemas: Record<string, MessageSchemaDef>;
   isPlaying: boolean;
   onTogglePlay: () => void;
   onStep: (delta: number) => void;
@@ -13,6 +15,7 @@ interface HopScrubberProps {
 export function HopScrubber({
   hops,
   activeHopIndex,
+  schemas,
   isPlaying,
   onTogglePlay,
   onStep,
@@ -21,7 +24,7 @@ export function HopScrubber({
   const activeHop = hops[activeHopIndex];
 
   return (
-    <div className="flex items-center justify-between gap-3 border-y border-[var(--fin-border)] bg-[var(--fin-surface)] px-4 py-2">
+    <div className="flex items-center justify-between gap-3 border-y border-[var(--fin-border)] bg-[var(--fin-surface)] px-4 py-1.5">
       <div className="flex items-center gap-1.5">
         <button
           type="button"
@@ -54,12 +57,13 @@ export function HopScrubber({
       <div className="flex flex-1 items-center gap-1.5 overflow-x-auto px-1">
         {hops.map((hop, idx) => {
           const active = idx === activeHopIndex;
+          const label = deriveHopLaymanLabel(hop, schemas[hop.formatId]);
           return (
             <button
               key={hop.id}
               type="button"
               onClick={() => onSelectHop(idx)}
-              className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-medium transition ${
                 active
                   ? hop.isException
                     ? 'bg-rose-500 text-white'
@@ -67,13 +71,16 @@ export function HopScrubber({
                   : 'bg-[var(--fin-surface-2)] text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]'
               }`}
             >
-              {hop.hopNumber}. {hop.badgeText}
+              <span>{hop.hopNumber}. {label.actionTitle}</span>
+              <span className={`rounded px-1 font-mono text-[9px] ${active ? 'bg-black/25 text-white' : 'bg-[var(--fin-bg)] text-indigo-400'}`}>
+                {label.technicalBadge}
+              </span>
             </button>
           );
         })}
       </div>
 
-      <span className="shrink-0 rounded-full border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--fin-text)]">
+      <span className="shrink-0 rounded-full border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2.5 py-0.5 font-mono text-[10.5px] text-[var(--fin-text)]">
         {activeHop?.elapsedTime ?? 't + 0 ms'}
       </span>
     </div>
