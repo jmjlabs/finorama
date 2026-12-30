@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { COUNTRIES } from '../rails';
 import type { CountryCode, RailDefinition } from '../types/rails';
 import type { ScenarioDefinition, TransactionInputs } from '../types/simulator';
+import { MobileControlBar } from './MobileControlBar';
 
 export type ReadingDepth = 'simple' | 'technical';
 
@@ -18,6 +19,7 @@ const SHORT_COUNTRY_LABEL: Record<string, string> = {
 const ECOSYSTEM_ORDER = ['GLOBAL', 'IN', 'US', 'EU', 'GB', 'BR'];
 
 interface ControlDeckProps {
+  isMobile?: boolean;
   scenario: ScenarioDefinition;
   displayTitle: string;
   inputs: TransactionInputs;
@@ -41,6 +43,7 @@ interface ControlDeckProps {
 }
 
 export function ControlDeck({
+  isMobile = false,
   scenario,
   displayTitle,
   inputs,
@@ -63,6 +66,7 @@ export function ControlDeck({
   onReset,
 }: ControlDeckProps) {
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [tuneOpen, setTuneOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const orderedCountries = ECOSYSTEM_ORDER
@@ -80,6 +84,21 @@ export function ControlDeck({
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1400);
   };
+
+  if (isMobile) {
+    return (
+      <MobileControlBar
+        scenario={scenario} displayTitle={displayTitle} countryCode={countryCode} orderedCountries={orderedCountries}
+        activeCountry={activeCountry} ecosystemRails={ecosystemRails} activeRail={activeRail} altFormatLabel={altFormatLabel}
+        inputs={inputs} options={options} theme={theme} readingDepth={readingDepth} copied={copied}
+        activeWhatIfCount={activeWhatIfCount} tuneOpen={tuneOpen} onSetTuneOpen={setTuneOpen}
+        onToggleDrawer={onToggleDrawer} onChangeCountry={onChangeCountry} onChangeRail={onChangeRail}
+        onChangeReadingDepth={onChangeReadingDepth} onChangeAltFormat={onChangeAltFormat}
+        onChangeInput={onChangeInput} onChangeOption={onChangeOption} onCopyLink={handleCopyLink}
+        onToggleTheme={onToggleTheme} onReset={onReset}
+      />
+    );
+  }
 
   return (
     <header className="border-b border-[var(--fin-border)] bg-[var(--fin-surface)] px-3 py-2">
@@ -138,20 +157,10 @@ export function ControlDeck({
               Full Technical
             </button>
           </div>
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            className="inline-flex items-center gap-1 rounded-md border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-1 text-[10.5px] text-[var(--fin-text)]"
-          >
-            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Link2 className="h-3 w-3" />}
-            {copied ? 'Copied' : 'Share'}
+          <button type="button" onClick={handleCopyLink} className="inline-flex items-center gap-1 rounded-md border border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-2 py-1 text-[10.5px] text-[var(--fin-text)]">
+            {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Link2 className="h-3 w-3" />}{copied ? 'Copied' : 'Share'}
           </button>
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="rounded-md border border-[var(--fin-border)] bg-[var(--fin-surface-2)] p-1.5 text-[var(--fin-text)]"
-            aria-label="Toggle theme"
-          >
+          <button type="button" onClick={onToggleTheme} className="rounded-md border border-[var(--fin-border)] bg-[var(--fin-surface-2)] p-1.5 text-[var(--fin-text)]" aria-label="Toggle theme">
             {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
         </div>
@@ -194,19 +203,9 @@ export function ControlDeck({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCustomizeOpen((o) => !o)}
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]"
-        >
-          <SlidersHorizontal className="h-3 w-3" />
-          Customize Parties, Amount &amp; Faults
-          <Zap className="h-3 w-3 text-amber-400" />
-          {activeWhatIfCount > 0 && (
-            <span className="rounded-full bg-amber-500/20 px-1.5 text-[9.5px] font-semibold text-amber-400">
-              {activeWhatIfCount}
-            </span>
-          )}
+        <button type="button" onClick={() => setCustomizeOpen((o) => !o)} className="inline-flex items-center gap-1 rounded-md border border-[var(--fin-border)] bg-[var(--fin-bg)] px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--fin-text-muted)] hover:text-[var(--fin-text)]">
+          <SlidersHorizontal className="h-3 w-3" /> Customize Parties, Amount &amp; Faults <Zap className="h-3 w-3 text-amber-400" />
+          {activeWhatIfCount > 0 && <span className="rounded-full bg-amber-500/20 px-1.5 text-[9.5px] font-semibold text-amber-400">{activeWhatIfCount}</span>}
           {customizeOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
         </button>
       </div>

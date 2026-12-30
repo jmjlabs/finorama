@@ -1,4 +1,4 @@
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MessageSchemaDef, SynthesizedWireResult } from '../types/simulator';
 import type { ReadingDepth } from './ControlDeck';
@@ -6,6 +6,7 @@ import type { ReadingDepth } from './ControlDeck';
 export type WireViewMode = 'translated' | 'raw';
 
 interface WirePayloadPaneProps {
+  isMobile?: boolean;
   schema: MessageSchemaDef;
   result: SynthesizedWireResult;
   subtitles: Record<number, string>;
@@ -27,6 +28,7 @@ const SYNTAX_BADGE_STYLE: Record<MessageSchemaDef['syntax'], string> = {
 };
 
 export function WirePayloadPane({
+  isMobile = false,
   schema,
   result,
   subtitles,
@@ -39,9 +41,12 @@ export function WirePayloadPane({
   onSwitchToTechnical,
 }: WirePayloadPaneProps) {
   const [copiedMode, setCopiedMode] = useState<'raw' | 'notes' | null>(null);
+  const [inspectedFieldId, setInspectedFieldId] = useState<string | null>(null);
   const lineRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const isSimple = readingDepth === 'simple';
   const showNotes = wireViewMode === 'translated';
+  const stackMobileNotes = isMobile && showNotes && schema.syntax !== 'FIXED_TEXT';
+  const inspectedField = inspectedFieldId ? schema.fields.find((f) => f.id === inspectedFieldId) : undefined;
 
   const { visibleLines, bahHidden } = useMemo(() => {
     if (!isSimple || schema.syntax !== 'XML') return { visibleLines: result.lines, bahHidden: false };
@@ -125,17 +130,20 @@ export function WirePayloadPane({
             <span className="text-fuchsia-400">{result.iso8583Bitmap.isExtended128 ? '128-bit Extended Bitmap' : '64-bit Primary Bitmap'}</span>
             <span className="text-[var(--fin-text)]">{result.iso8583Bitmap.hex}</span>
           </div>
-          <div className="grid grid-cols-16 gap-0.5">
+          <div className={`grid gap-0.5 ${isMobile ? 'grid-cols-8' : 'grid-cols-16'}`}>
             {result.iso8583Bitmap.bits.map((on, idx) => (
-              <div key={idx} title={`DE ${idx + 1}: ${on ? 'ON' : 'OFF'}`} className={`flex h-4 items-center justify-center rounded-sm font-mono text-[8px] font-semibold ${on ? (idx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-fuchsia-500 text-white') : 'bg-[var(--fin-surface-2)] text-[var(--fin-text-muted)]'}`}>
+              <button key={idx} type="button" onClick={() => {
+                const match = schema.fields.find((f) => f.iso8583De === idx + 1);
+                if (match) { onSelectField(match.id); if (isMobile) setInspectedFieldId(match.id); }
+              }} title={`DE ${idx + 1}: ${on ? 'ON' : 'OFF'}`} className={`flex items-center justify-center rounded-sm font-mono font-semibold ${isMobile ? 'h-6 text-[9px]' : 'h-4 text-[8px]'} ${on ? (idx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-fuchsia-500 text-white') : 'bg-[var(--fin-surface-2)] text-[var(--fin-text-muted)]'}`}>
                 {idx + 1}
-              </div>
+              </button>
             ))}
           </div>
         </div>
       )}
 
-      <div className="flex-1 overflow-auto p-3 font-mono text-[11.5px] leading-5">
+      <div className={`flex-1 overflow-auto p-3 font-mono text-[11.5px] leading-5 ${schema.syntax === 'FIXED_TEXT' ? 'overflow-x-auto' : ''}`}>
         {visibleLines.map((line) => {
           const isHighlighted = Boolean(highlightedFieldId && line.fieldId === highlightedFieldId);
           const isRuler = schema.syntax === 'FIXED_TEXT' && (line.text.startsWith('TENS :') || line.text.startsWith('POS  :') || line.text.startsWith('---'));
@@ -143,28 +151,39 @@ export function WirePayloadPane({
           const subtitle = showNotes ? subtitles[line.lineNumber] : undefined;
 
           return (
-            <div
-              key={line.lineNumber}
-              ref={(el) => { lineRefs.current[line.lineNumber] = el; }}
-              onClick={() => line.fieldId && onSelectField(line.fieldId)}
-              className={`flex gap-3 rounded px-1.5 transition ${line.fieldId ? 'cursor-pointer' : ''} ${
-                isHighlighted ? 'bg-[var(--fin-highlight)] font-semibold text-indigo-400 ring-1 ring-indigo-500/40'
-                  : isRuler ? 'text-amber-400/80'
-                  : isMtBlock ? 'text-sky-400'
-                  : 'text-[var(--fin-text)] hover:bg-indigo-500/5'
-              }`}
-            >
-              <span className="w-6 shrink-0 select-none text-right text-[var(--fin-text-muted)]">{line.lineNumber}</span>
-              <span className="whitespace-pre">{line.text}</span>
-              {subtitle && (
-                <span className={`shrink-0 select-none whitespace-pre pl-3 text-[10.5px] italic text-emerald-400/70 ${schema.syntax === 'FIXED_TEXT' ? 'ml-2 border-l border-[var(--fin-border)]' : ''}`}>
-                  // {subtitle}
-                </span>
+            <div key={line.lineNumber} ref={(el) => { lineRefs.current[line.lineNumber] = el; }} onClick={() => { if (line.fieldId) { onSelectField(line.fieldId); if (isMobile) setInspectedFieldId(line.fieldId); } }} className={`rounded px-1.5 transition ${line.fieldId ? 'cursor-pointer' : ''} ${isHighlighted ? 'bg-[var(--fin-highlight)] font-semibold text-indigo-400 ring-1 ring-indigo-500/40' : isRuler ? 'text-amber-400/80' : isMtBlock ? 'text-sky-400' : 'text-[var(--fin-text)] hover:bg-indigo-500/5'}`}>
+              {stackMobileNotes && subtitle && (
+                <div className="pl-9 text-[9.5px] italic text-emerald-400/80">// {subtitle}</div>
               )}
+              <div className="flex gap-3">
+                <span className="w-6 shrink-0 select-none text-right text-[var(--fin-text-muted)]">{line.lineNumber}</span>
+                <span className="whitespace-pre">{line.text}</span>
+                {!stackMobileNotes && subtitle && (
+                  <span className={`shrink-0 select-none whitespace-pre pl-3 text-[10.5px] italic text-emerald-400/70 ${schema.syntax === 'FIXED_TEXT' ? 'ml-2 border-l border-[var(--fin-border)]' : ''}`}>
+                    // {subtitle}
+                  </span>
+                )}
+              </div>
             </div>
           );
         })}
       </div>
+
+      {isMobile && inspectedField && (
+        <div className="border-t border-indigo-500/40 bg-[var(--fin-surface)] p-2.5 text-xs shadow-xl">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="font-semibold text-[var(--fin-text)]">{inspectedField.label}</div>
+              <div className="truncate font-mono text-[10px] text-indigo-400">
+                {inspectedField.iso8583De ? `DE ${inspectedField.iso8583De}` : inspectedField.posRange ? `Pos ${inspectedField.posRange[0]}-${inspectedField.posRange[1]}` : inspectedField.path}
+              </div>
+            </div>
+            <button type="button" onClick={() => setInspectedFieldId(null)} className="rounded p-1 text-[var(--fin-text-muted)]" aria-label="Dismiss field card"><X className="h-3.5 w-3.5" /></button>
+          </div>
+          <p className="mt-1 text-[10.5px] text-[var(--fin-text-muted)]">{inspectedField.plainMeaning}</p>
+          <button type="button" onClick={() => onDecodeTerm(schema.shortCode)} className="mt-1.5 rounded bg-indigo-500/15 px-2 py-0.5 font-mono text-[9.5px] font-medium text-indigo-400">Decode {schema.shortCode}</button>
+        </div>
+      )}
     </section>
   );
 }

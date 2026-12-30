@@ -8,6 +8,7 @@ import type { ReadingDepth } from './ControlDeck';
 export type ExplorerTab = 'active' | 'all' | 'changed';
 
 interface FieldExplorerPaneProps {
+  isMobile?: boolean;
   schema: MessageSchemaDef;
   hop: TransactionHop;
   hopIndex: number;
@@ -27,6 +28,7 @@ interface FieldExplorerPaneProps {
   onToggleOptional: (fieldId: string, currentlyActive: boolean) => void;
   onChangeCustomValue: (fieldId: string, value: string) => void;
   onDecodeTerm: (code: string) => void;
+  onViewInWire?: (fieldId: string) => void;
 }
 
 const LINEAGE_COLORS: Record<LineageStatus, string> = {
@@ -37,6 +39,7 @@ const LINEAGE_COLORS: Record<LineageStatus, string> = {
 };
 
 export function FieldExplorerPane({
+  isMobile = false,
   schema,
   hop,
   hopIndex,
@@ -56,6 +59,7 @@ export function FieldExplorerPane({
   onToggleOptional,
   onChangeCustomValue,
   onDecodeTerm,
+  onViewInWire,
 }: FieldExplorerPaneProps) {
   const overrideMap = new Map(hop.fieldOverrides.map((ov) => [ov.fieldId, ov]));
   const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
@@ -102,27 +106,12 @@ export function FieldExplorerPane({
       {/* Guided Story Card */}
       <div className="border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-3 py-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-indigo-400">
-                Step {hopIndex + 1} of {hopCount}
-              </span>
-              <h2 className="truncate text-xs font-semibold text-[var(--fin-text)]">{laymanLabel.actionTitle}</h2>
-              <button
-                type="button"
-                onClick={() => onDecodeTerm(schema.formatId)}
-                className="shrink-0 rounded border border-indigo-500/30 bg-[var(--fin-bg)] px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-indigo-400 hover:bg-indigo-500/15"
-                title="Click to decode this format"
-              >
-                {laymanLabel.technicalBadge}
-              </button>
-            </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <span className="rounded bg-indigo-500/20 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-indigo-400">Step {hopIndex + 1} of {hopCount}</span>
+            <h2 className="truncate text-xs font-semibold text-[var(--fin-text)]">{laymanLabel.actionTitle}</h2>
+            <button type="button" onClick={() => onDecodeTerm(schema.formatId)} className="shrink-0 rounded border border-indigo-500/30 bg-[var(--fin-bg)] px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-indigo-400 hover:bg-indigo-500/15" title="Click to decode this format">{laymanLabel.technicalBadge}</button>
           </div>
-          {!isSimple && (
-            <span className="shrink-0 rounded bg-[var(--fin-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--fin-text-muted)]">
-              {schema.shortCode}
-            </span>
-          )}
+          {!isSimple && <span className="shrink-0 rounded bg-[var(--fin-bg)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--fin-text-muted)]">{schema.shortCode}</span>}
         </div>
         <p className="mt-1 text-[11px] leading-relaxed text-[var(--fin-text-muted)]">{hop.plainStory}</p>
 
@@ -232,6 +221,11 @@ export function FieldExplorerPane({
                 {!isSimple && patch?.railNote && <p className="mt-0.5 text-[10px] font-medium text-indigo-400">⛨ {patch.railNote}</p>}
                 {!isSimple && ov?.fromLabel && <p className="mt-0.5 text-[10px] text-sky-400">← From: {ov.fromLabel}</p>}
                 {!isSimple && ov?.transformationNote && <p className="mt-0.5 text-[10px] text-amber-400">↳ {ov.transformationNote}</p>}
+                {isMobile && isHighlighted && onViewInWire && !forbidden && (
+                  <button type="button" onClick={(e) => { e.stopPropagation(); onViewInWire(field.id); }} className="mt-1.5 inline-flex items-center gap-1 rounded bg-indigo-500 px-2.5 py-1 text-[10.5px] font-semibold text-white">
+                    View in Wire Code <ArrowRight className="h-3 w-3" />
+                  </button>
+                )}
                 {!isSimple && !mandatory && !forbidden && active && (
                   <input type="text" value={currentVal} onClick={(e) => e.stopPropagation()} onChange={(e) => onChangeCustomValue(field.id, e.target.value)} className="mt-1.5 w-full rounded border border-[var(--fin-border)] bg-[var(--fin-surface)] px-2 py-1 font-mono text-[10.5px] text-[var(--fin-text)] focus:border-indigo-500 focus:outline-none" />
                 )}

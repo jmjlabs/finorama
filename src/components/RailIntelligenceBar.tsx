@@ -4,6 +4,7 @@ import type { ComparisonRailEntry } from '../engine/ecosystemNavigator';
 import type { CountryCode, RailDefinition } from '../types/rails';
 
 interface RailIntelligenceBarProps {
+  isMobile?: boolean;
   countryCode: CountryCode;
   countryName: string;
   rail: RailDefinition;
@@ -21,6 +22,7 @@ const DELTA_STYLE: Record<string, string> = {
 };
 
 export function RailIntelligenceBar({
+  isMobile = false,
   countryCode,
   countryName,
   rail,
@@ -30,6 +32,21 @@ export function RailIntelligenceBar({
 }: RailIntelligenceBarProps) {
   const [expanded, setExpanded] = useState(false);
   const hasComparisons = sameCountryComparisons.length > 0 || otherEcosystemComparisons.length > 0;
+
+  if (isMobile && !expanded) {
+    return (
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        className="flex w-full items-center justify-between border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-3 py-1.5 text-left text-[10.5px] text-[var(--fin-text-muted)]"
+      >
+        <span className="truncate">
+          <strong className="text-indigo-400">⚡ {rail.speedBadge}</strong> · {rail.syntaxBadge} · Tap to compare rails
+        </span>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+      </button>
+    );
+  }
 
   return (
     <div className="border-b border-[var(--fin-border)] bg-[var(--fin-surface-2)] px-3 py-1.5 text-[11px]">

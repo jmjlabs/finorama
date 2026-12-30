@@ -29,6 +29,7 @@ const GLOBAL_FILTERS: Array<{ id: GlobalFilter; label: string }> = [
 ];
 
 interface ScenarioDrawerProps {
+  isMobile?: boolean;
   scenarios: ScenarioDefinition[];
   countryCode: CountryCode;
   countryFlag: string;
@@ -44,7 +45,7 @@ interface ScenarioDrawerProps {
 }
 
 export function ScenarioDrawer({
-  scenarios, countryCode, countryFlag, countryName, ecosystemRails, activeRail,
+  isMobile = false, scenarios, countryCode, countryFlag, countryName, ecosystemRails, activeRail,
   selectedSlug, isOpen, onToggleOpen, onSelectRail, onSelectScenario, onSwitchToGlobal,
 }: ScenarioDrawerProps) {
   const [query, setQuery] = useState('');
@@ -101,6 +102,7 @@ export function ScenarioDrawer({
     });
 
   if (!isOpen) {
+    if (isMobile) return null;
     return (
       <aside className="flex w-11 shrink-0 flex-col items-center border-r border-[var(--fin-border)] bg-[var(--fin-surface)] py-3">
         <button type="button" onClick={onToggleOpen} className="rounded p-1.5 text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)]" aria-label="Open scenario drawer">
@@ -110,16 +112,21 @@ export function ScenarioDrawer({
     );
   }
 
+  const pickScenario = (nextSlug: string) => {
+    onSelectScenario(nextSlug);
+    if (isMobile) onToggleOpen();
+  };
+
   const renderRow = (s: ScenarioDefinition) => (
     <li key={s.slug}>
-      <button type="button" onClick={() => onSelectScenario(s.slug)} className={`w-full rounded-md border px-2 py-1.5 text-left text-[11px] transition ${s.slug === selectedSlug ? 'border-indigo-500/60 bg-indigo-500/15 font-semibold text-[var(--fin-text)]' : 'border-transparent text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)] hover:text-[var(--fin-text)]'}`}>
+      <button type="button" onClick={() => pickScenario(s.slug)} className={`w-full rounded-md border px-2 py-1.5 text-left text-[11px] transition ${s.slug === selectedSlug ? 'border-indigo-500/60 bg-indigo-500/15 font-semibold text-[var(--fin-text)]' : 'border-transparent text-[var(--fin-text-muted)] hover:bg-[var(--fin-surface-2)] hover:text-[var(--fin-text)]'}`}>
         <span className="block truncate">#{String(s.number).padStart(2, '0')} {getScenarioDisplayTitle(s, activeRail)}</span>
       </button>
     </li>
   );
 
-  return (
-    <aside className="flex w-72 shrink-0 flex-col border-r border-[var(--fin-border)] bg-[var(--fin-surface)]">
+  const aside = (
+    <aside className={`flex flex-col border-r border-[var(--fin-border)] bg-[var(--fin-surface)] ${isMobile ? 'h-full w-[90vw] max-w-sm shadow-2xl' : 'w-72 shrink-0'}`} onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center justify-between border-b border-[var(--fin-border)] px-3 py-2">
         <span className="truncate text-xs font-semibold uppercase tracking-wider text-[var(--fin-text)]">
           {countryFlag} {isGlobal ? 'Global Reference' : countryName}
@@ -171,7 +178,7 @@ export function ScenarioDrawer({
                   const sc = byNumber.get(item.number);
                   if (!sc) return null;
                   return (
-                    <button key={item.number} type="button" onClick={() => onSelectScenario(sc.slug)} className={`flex w-full items-center justify-between rounded px-1.5 py-1 text-left text-[10.5px] ${sc.slug === selectedSlug ? 'bg-amber-500/20 font-semibold text-amber-300' : 'text-[var(--fin-text)] hover:bg-[var(--fin-surface-2)]'}`}>
+                    <button key={item.number} type="button" onClick={() => pickScenario(sc.slug)} className={`flex w-full items-center justify-between rounded px-1.5 py-1 text-left text-[10.5px] ${sc.slug === selectedSlug ? 'bg-amber-500/20 font-semibold text-amber-300' : 'text-[var(--fin-text)] hover:bg-[var(--fin-surface-2)]'}`}>
                       <span>#{String(item.number).padStart(2, '0')} {item.label}</span>
                       <span className="text-[9px] text-[var(--fin-text-muted)]">{item.hint}</span>
                     </button>
@@ -234,4 +241,7 @@ export function ScenarioDrawer({
       )}
     </aside>
   );
+
+  if (isMobile) return <div className="fixed inset-0 z-50 flex bg-slate-950/60 backdrop-blur-sm" onClick={onToggleOpen}>{aside}</div>;
+  return aside;
 }

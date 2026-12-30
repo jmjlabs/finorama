@@ -13,6 +13,7 @@ import { decodeUrlState, encodeUrlState } from '../engine/urlState';
 import { resolveActorVaultBadges, shouldDefaultVaultsOpen, type NostroChairPerspective } from '../engine/vaultAccountResolver';
 import { formatWireSubtitles } from '../engine/wireSubtitleFormatter';
 import { synthesizeXmlPayload } from '../engine/xmlSynthesizer';
+import { useViewport } from '../hooks/useViewport';
 import { COUNTRY_BY_CODE, RAIL_REGISTRY } from '../rails';
 import { SCENARIO_LIST } from '../scenarios';
 import { SCHEMA_REGISTRY } from '../schemas';
@@ -22,11 +23,16 @@ import { AcronymDecoderPopover } from './AcronymDecoderPopover';
 import { ControlDeck, type ReadingDepth } from './ControlDeck';
 import { FieldExplorerPane, type ExplorerTab } from './FieldExplorerPane';
 import { HopScrubber } from './HopScrubber';
+import { MobileHopDock } from './MobileHopDock';
+import { MobileRelayStage } from './MobileRelayStage';
+import { MobileStoryCard } from './MobileStoryCard';
 import { NetworkStageSvg } from './NetworkStageSvg';
 import { RailIntelligenceBar } from './RailIntelligenceBar';
 import { ScenarioDrawer } from './ScenarioDrawer';
 import { StageScreenPeekBar } from './StageScreenPeekBar';
 import { WirePayloadPane, type WireViewMode } from './WirePayloadPane';
+
+type MobileTab = 'stage' | 'fields' | 'wire';
 
 export function AppShell() {
   const fallbackSlug = SCENARIO_LIST[0].slug;
@@ -35,7 +41,9 @@ export function AppShell() {
   const initialScenario = useMemo(() => SCENARIO_LIST.find((s) => s.slug === initialUrl.slug) ?? SCENARIO_LIST[0], [initialUrl.slug]);
   const initialRailId = useMemo(() => (initialUrl.rail && RAIL_REGISTRY[initialUrl.rail] ? initialUrl.rail : resolveEcosystemSelection(initialCountry, initialScenario.number).rail.railId), [initialUrl.rail, initialCountry, initialScenario.number]);
 
-  const [drawerOpen, setDrawerOpen] = useState(true);
+  const { isMobile, isDesktop } = useViewport();
+  const [drawerOpen, setDrawerOpen] = useState(isDesktop);
+  const [mobileTab, setMobileTab] = useState<MobileTab>('stage');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [readingDepth, setReadingDepth] = useState<ReadingDepth>('simple');
   const [wireViewMode, setWireViewMode] = useState<WireViewMode>('translated');
@@ -165,67 +173,74 @@ export function AppShell() {
 
   const stepHop = (delta: number) => setHopIndex((p) => Math.min(hops.length - 1, Math.max(0, p + delta)));
 
+  const fieldPane = (
+    <FieldExplorerPane
+      isMobile={isMobile} schema={effectiveSchema} hop={effectiveHop} hopIndex={safeHopIdx} hopCount={hops.length}
+      readingDepth={readingDepth} activeTab={activeTab} userToggledOptionalIds={userOptionals}
+      disabledOptionalIds={disabledOptionals} customFieldValues={customValues} highlightedFieldId={highlightedFieldId}
+      patchesByField={patchesByField} forbiddenIds={forbiddenIds} onStep={stepHop}
+      onChangeReadingDepth={(d) => { setReadingDepth(d); setWireViewMode(d === 'simple' ? 'translated' : 'raw'); }}
+      onChangeTab={setActiveTab} onHighlightField={setHighlightedFieldId} onDecodeTerm={(t) => setDecodedTerm(t)}
+      onViewInWire={(fid) => { setHighlightedFieldId(fid); setMobileTab('wire'); }}
+      onToggleOptional={(fieldId, active) => {
+        if (active) { setUserOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setDisabledOptionals((p) => new Set(p).add(fieldId)); }
+        else { setDisabledOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setUserOptionals((p) => new Set(p).add(fieldId)); }
+      }}
+      onChangeCustomValue={(id, val) => setCustomValues((p) => ({ ...p, [id]: val }))}
+    />
+  );
+
+  const wirePane = (
+    <WirePayloadPane
+      isMobile={isMobile} schema={effectiveSchema} result={synthesized} subtitles={subtitles} readingDepth={readingDepth}
+      wireViewMode={wireViewMode} highlightedFieldId={highlightedFieldId} onChangeWireViewMode={setWireViewMode}
+      onDecodeTerm={(t) => setDecodedTerm(t)} onSelectField={setHighlightedFieldId}
+      onSwitchToTechnical={() => { setReadingDepth('technical'); setWireViewMode('raw'); }}
+    />
+  );
+
+  const stageProps = {
+    scenario, rail: activeRail, theme, actors, hops, activeHopIndex: safeHopIdx, schemas: SCHEMA_REGISTRY,
+    showZones, showScreens, vaultsOpen, vaultBadges: vaultResult.badges, hasCorrespondentAccount: vaultResult.hasCorrespondentAccount,
+    chairPerspective, chairExplainer: vaultResult.chairExplainer,
+    onToggleZones: () => setShowZones((z) => !z), onToggleScreens: () => setShowScreens((s) => !s),
+    onToggleVaults: () => setVaultsOverride(!vaultsOpen), onChangeChairPerspective: setChairPerspective,
+    onDecodeTerm: (t: string) => setDecodedTerm(t), onSelectHop: setHopIndex,
+  };
+
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--fin-bg)] text-[var(--fin-text)]">
+    <div className="flex h-screen w-screen overflow-hidden overflow-x-clip bg-[var(--fin-bg)] text-[var(--fin-text)]">
       <ScenarioDrawer
-        scenarios={SCENARIO_LIST} countryCode={countryCode} countryFlag={countryProfile.flagEmoji} countryName={countryProfile.name}
+        isMobile={isMobile} scenarios={SCENARIO_LIST} countryCode={countryCode} countryFlag={countryProfile.flagEmoji} countryName={countryProfile.name}
         ecosystemRails={ecosystemRails} activeRail={activeRail} selectedSlug={scenario.slug} isOpen={drawerOpen}
         onToggleOpen={() => setDrawerOpen((p) => !p)} onSelectRail={handleSelectRail} onSelectScenario={handleSelectScenario}
         onSwitchToGlobal={() => handleSelectCountry('GLOBAL')}
       />
-      <main className="flex min-w-0 flex-1 flex-col">
-        <ControlDeck
-          scenario={scenario} displayTitle={displayTitle} inputs={effectiveInputs} options={options} inputsEdited={inputsEdited}
-          theme={theme} readingDepth={readingDepth} countryCode={countryCode} ecosystemRails={ecosystemRails} activeRail={activeRail}
-          altFormatLabel={altFormatLabel} onToggleDrawer={() => setDrawerOpen((p) => !p)}
-          onChangeReadingDepth={(d) => { setReadingDepth(d); setWireViewMode(d === 'simple' ? 'translated' : 'raw'); }}
-          onChangeCountry={handleSelectCountry} onChangeRail={handleSelectRail}
-          onChangeAltFormat={(fmt) => { setAltFormatLabel(fmt); setHopIndex(0); }}
-          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-          onChangeInput={(k, v) => { setInputsEdited(true); setInputs((prev) => ({ ...prev, [k]: v })); }}
-          onChangeOption={(id, val) => { setOptions((prev) => ({ ...prev, [id]: val })); setHopIndex(0); }}
-          onReset={() => resetTransientState(scenario.slug, countryCode, true)}
-        />
-        <RailIntelligenceBar
-          countryCode={countryCode} countryName={countryProfile.name} rail={activeRail}
-          sameCountryComparisons={comparisons.sameCountryRails} otherEcosystemComparisons={comparisons.otherEcosystemRails}
-          onJumpToComparison={(c, r) => { setCountryCode(c); setRailId(r); setAltFormatLabel(undefined); setHopIndex(0); setHighlightedFieldId(undefined); if (!inputsEdited) setInputs(getDefaultInputs(scenario.slug, c)); }}
-        />
-        <div className={`${vaultsOpen ? 'h-56' : 'h-48'} shrink-0 transition-all`}>
-          <NetworkStageSvg
-            scenario={scenario} rail={activeRail} theme={theme}
-            actors={actors} hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY}
-            showZones={showZones} showScreens={showScreens}
-            vaultsOpen={vaultsOpen} vaultBadges={vaultResult.badges} hasCorrespondentAccount={vaultResult.hasCorrespondentAccount}
-            chairPerspective={chairPerspective} chairExplainer={vaultResult.chairExplainer}
-            onToggleZones={() => setShowZones((z) => !z)} onToggleScreens={() => setShowScreens((s) => !s)}
-            onToggleVaults={() => setVaultsOverride(!vaultsOpen)} onChangeChairPerspective={setChairPerspective}
-            onDecodeTerm={(t) => setDecodedTerm(t)} onSelectHop={setHopIndex}
-          />
-        </div>
-        {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
-        <HopScrubber hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
-        <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-          <FieldExplorerPane
-            schema={effectiveSchema} hop={effectiveHop} hopIndex={safeHopIdx} hopCount={hops.length}
-            readingDepth={readingDepth} activeTab={activeTab} userToggledOptionalIds={userOptionals}
-            disabledOptionalIds={disabledOptionals} customFieldValues={customValues} highlightedFieldId={highlightedFieldId}
-            patchesByField={patchesByField} forbiddenIds={forbiddenIds} onStep={stepHop}
-            onChangeReadingDepth={(d) => { setReadingDepth(d); setWireViewMode(d === 'simple' ? 'translated' : 'raw'); }}
-            onChangeTab={setActiveTab} onHighlightField={setHighlightedFieldId} onDecodeTerm={(t) => setDecodedTerm(t)}
-            onToggleOptional={(fieldId, active) => {
-              if (active) { setUserOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setDisabledOptionals((p) => new Set(p).add(fieldId)); }
-              else { setDisabledOptionals((p) => { const n = new Set(p); n.delete(fieldId); return n; }); setUserOptionals((p) => new Set(p).add(fieldId)); }
-            }}
-            onChangeCustomValue={(id, val) => setCustomValues((p) => ({ ...p, [id]: val }))}
-          />
-          <WirePayloadPane
-            schema={effectiveSchema} result={synthesized} subtitles={subtitles} readingDepth={readingDepth}
-            wireViewMode={wireViewMode} highlightedFieldId={highlightedFieldId} onChangeWireViewMode={setWireViewMode}
-            onDecodeTerm={(t) => setDecodedTerm(t)} onSelectField={setHighlightedFieldId}
-            onSwitchToTechnical={() => { setReadingDepth('technical'); setWireViewMode('raw'); }}
-          />
-        </div>
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <ControlDeck isMobile={isMobile} scenario={scenario} displayTitle={displayTitle} inputs={effectiveInputs} options={options} inputsEdited={inputsEdited} theme={theme} readingDepth={readingDepth} countryCode={countryCode} ecosystemRails={ecosystemRails} activeRail={activeRail} altFormatLabel={altFormatLabel} onToggleDrawer={() => setDrawerOpen((p) => !p)} onChangeReadingDepth={(d) => { setReadingDepth(d); setWireViewMode(d === 'simple' ? 'translated' : 'raw'); }} onChangeCountry={handleSelectCountry} onChangeRail={handleSelectRail} onChangeAltFormat={(fmt) => { setAltFormatLabel(fmt); setHopIndex(0); }} onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))} onChangeInput={(k, v) => { setInputsEdited(true); setInputs((prev) => ({ ...prev, [k]: v })); }} onChangeOption={(id, val) => { setOptions((prev) => ({ ...prev, [id]: val })); setHopIndex(0); }} onReset={() => resetTransientState(scenario.slug, countryCode, true)} />
+        <RailIntelligenceBar isMobile={isMobile} countryCode={countryCode} countryName={countryProfile.name} rail={activeRail} sameCountryComparisons={comparisons.sameCountryRails} otherEcosystemComparisons={comparisons.otherEcosystemRails} onJumpToComparison={(c, r) => { setCountryCode(c); setRailId(r); setAltFormatLabel(undefined); setHopIndex(0); setHighlightedFieldId(undefined); if (!inputsEdited) setInputs(getDefaultInputs(scenario.slug, c)); }} />
+        {isMobile ? (
+          <>
+            <div className="grid shrink-0 grid-cols-3 border-b border-[var(--fin-border)] bg-[var(--fin-surface)] text-[11px] font-semibold">
+              {([['stage', '1. Stage & Story'], ['fields', `2. Fields (${effectiveSchema.fields.length})`], ['wire', '3. Wire Code']] as const).map(([id, lbl]) => (
+                <button key={id} type="button" onClick={() => setMobileTab(id)} className={`min-h-11 border-b-2 px-1 transition ${mobileTab === id ? 'border-indigo-500 text-indigo-400' : 'border-transparent text-[var(--fin-text-muted)]'}`}>{lbl}</button>
+              ))}
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-20">
+              {mobileTab === 'stage' && (<><MobileStoryCard hop={effectiveHop} schema={effectiveSchema} hopIndex={safeHopIdx} hopCount={hops.length} onStep={stepHop} onDecodeTerm={(t) => setDecodedTerm(t)} />{showScreens && <div className="mt-2"><StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} /></div>}<MobileRelayStage {...stageProps} /></>)}
+              {mobileTab === 'fields' && fieldPane}
+              {mobileTab === 'wire' && wirePane}
+            </div>
+            <MobileHopDock hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
+          </>
+        ) : (
+          <>
+            <div className={`${vaultsOpen ? 'h-56' : 'h-48'} shrink-0 transition-all`}><NetworkStageSvg {...stageProps} /></div>
+            {showScreens && <StageScreenPeekBar leftScreen={screenPeek.leftScreen} rightScreen={screenPeek.rightScreen} />}
+            <HopScrubber hops={hops} activeHopIndex={safeHopIdx} schemas={SCHEMA_REGISTRY} isPlaying={isPlaying} onTogglePlay={() => setIsPlaying((p) => !p)} onStep={stepHop} onSelectHop={setHopIndex} />
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">{fieldPane}{wirePane}</div>
+          </>
+        )}
       </main>
       {decodedTerm && <AcronymDecoderPopover term={decodedTerm} onClose={() => setDecodedTerm(null)} onSelectTerm={setDecodedTerm} />}
     </div>
